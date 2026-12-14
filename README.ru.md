@@ -11,7 +11,7 @@
 
 English documentation: [README.md](README.md) · [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
 
-![Окно fs_play](docs/images/main-window.jpg)
+![Окно fs_play](docs/images/main-window.png)
 
 ## Возможности
 
@@ -34,6 +34,16 @@ English documentation: [README.md](README.md) · [docs/USER_GUIDE.md](docs/USER_
 - **Интеграция с Windows**: ассоциации «Открыть с помощью», автозапуск, тёмный
   заголовок, запрет сна во время просмотра.
 - **Все настройки сохраняются** в `%APPDATA%\fs_play\settings.json`.
+
+## Скриншоты
+
+| Плейлист | Настройки |
+|---|---|
+| ![](docs/images/playlist.png) | ![](docs/images/settings.png) |
+
+| Справка | Полный экран |
+|---|---|
+| ![](docs/images/help.png) | ![](docs/images/fullscreen.jpg) |
 
 ## Установка
 

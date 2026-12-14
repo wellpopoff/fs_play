@@ -111,3 +111,15 @@ src/
 Код плеера — MIT. FFmpeg распространяется по LGPL 2.1+ (сборка BtbN LGPL
 shared); файлы библиотек лежат рядом с `fs_play.exe`, текст лицензии —
 `LICENSE-FFmpeg.txt`. Замена DLL на совместимую сборку FFmpeg допускается.
+
+## Скриншоты
+
+| Главное окно | Плейлист |
+|---|---|
+| ![Главное окно](images/main-window.png) | ![Плейлист](images/playlist.png) |
+
+| Настройки | Справка |
+|---|---|
+| ![Настройки](images/settings.png) | ![Справка](images/help.png) |
+
+![Полный экран](images/fullscreen.jpg)

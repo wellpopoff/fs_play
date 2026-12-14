@@ -107,6 +107,11 @@ if ($Release) {
             Copy-Item $helpFile $outDir -Force
         }
     }
+    $screenshots = Join-Path $sessionDir 'docs\images'
+    if (Test-Path $screenshots) {
+        New-Item -ItemType Directory -Force -Path (Join-Path $outDir 'docs') | Out-Null
+        Copy-Item $screenshots (Join-Path $outDir 'docs\images') -Recurse -Force
+    }
     Write-Step "Portable folder: $outDir"
 
     if ($Package) {

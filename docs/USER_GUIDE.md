@@ -106,3 +106,15 @@ fs_play.exe --no-autostart   disable autostart
 
 See [FAQ.md](FAQ.md). Typical cases: SmartScreen warning, default handler on
 Windows 11, 4K performance and audio device selection.
+
+## Screenshots
+
+| Main window | Playlist |
+|---|---|
+| ![Main window](images/main-window.png) | ![Playlist](images/playlist.png) |
+
+| Settings | Help |
+|---|---|
+| ![Settings](images/settings.png) | ![Help](images/help.png) |
+
+![Fullscreen](images/fullscreen.jpg)

@@ -11,7 +11,7 @@ playlists, repeat modes and a fullscreen-first UI.
 
 Русская документация: [README.ru.md](README.ru.md) · [docs/USER_GUIDE.ru.md](docs/USER_GUIDE.ru.md)
 
-![fs_play main window](docs/images/main-window.jpg)
+![fs_play main window](docs/images/main-window.png)
 
 ## Features
 
@@ -32,6 +32,16 @@ playlists, repeat modes and a fullscreen-first UI.
 - **Windows integration**: “Open with” associations, autostart, dark title bar,
   sleep prevention while playing.
 - **All user settings are persisted** in `%APPDATA%\fs_play\settings.json`.
+
+## Screenshots
+
+| Playlist | Settings |
+|---|---|
+| ![](docs/images/playlist.png) | ![](docs/images/settings.png) |
+
+| Help | Fullscreen |
+|---|---|
+| ![](docs/images/help.png) | ![](docs/images/fullscreen.jpg) |
 
 ## Install
 
