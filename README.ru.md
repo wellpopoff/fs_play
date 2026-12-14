@@ -45,9 +45,7 @@ English documentation: [README.md](README.md) · [docs/USER_GUIDE.md](docs/USER_
 |---|---|
 | ![](docs/images/playlist.png) | ![](docs/images/settings.png) |
 
-| Справка | Полный экран |
-|---|---|
-| ![](docs/images/help.png) | ![](docs/images/fullscreen.jpg) |
+![Справка](docs/images/help.png)
 
 ## Установка
 

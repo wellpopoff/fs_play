@@ -136,5 +136,3 @@ fs_play.exe --no-autostart     выключить автозапуск
 | Настройки | Справка |
 |---|---|
 | ![Настройки](images/settings.png) | ![Справка](images/help.png) |
-
-![Полноэкранный режим](images/fullscreen.jpg)

@@ -39,9 +39,7 @@ playlists, repeat modes and a fullscreen-first UI.
 |---|---|
 | ![](docs/images/playlist.png) | ![](docs/images/settings.png) |
 
-| Help | Fullscreen |
-|---|---|
-| ![](docs/images/help.png) | ![](docs/images/fullscreen.jpg) |
+![Help](docs/images/help.png)
 
 ## Install
 

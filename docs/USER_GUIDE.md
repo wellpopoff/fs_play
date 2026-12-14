@@ -116,5 +116,3 @@ Windows 11, 4K performance and audio device selection.
 | Settings | Help |
 |---|---|
 | ![Settings](images/settings.png) | ![Help](images/help.png) |
-
-![Fullscreen](images/fullscreen.jpg)
