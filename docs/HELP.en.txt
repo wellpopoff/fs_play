@@ -8,7 +8,7 @@ fs_play is a Windows 10/11 video player written in Rust with full FFmpeg support
 - Video: H.264, HEVC (10-bit), VP9, AV1, MPEG-2, VP8 and others.
 - Audio: AAC, MP3, AC3, FLAC, Opus, Vorbis, WAV. Audio-only files use the AUDIO screen.
 - D3D11VA hardware decoding is enabled automatically; unsupported profiles fall back to CPU.
-- Video is synchronised to the audio clock.
+- Video is synchronized to the audio clock.
 
 ## Hotkeys
 

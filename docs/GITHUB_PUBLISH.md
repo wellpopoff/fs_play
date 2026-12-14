@@ -1,62 +1,58 @@
 # Publishing fs_play to GitHub
 
-The repository is prepared locally: `git` is initialized, the first commit and the
-`v0.2.0` tag are created, `.gitignore` excludes build caches, FFmpeg binaries and
-session files.
+The repository is already published:
 
-## 1. Create the repository
+- GitHub: <https://github.com/wellpopoff/fs_play>
+- Releases: <https://github.com/wellpopoff/fs_play/releases>
+- License: MIT
 
-Create an empty repository on GitHub (no README, no .gitignore), for example
-`fs_play`. Then connect it:
+Repository metadata (`Cargo.toml`, README badges and links) points to
+`wellpopoff/fs_play`. If you fork the project under another account, replace
+`wellpopoff` with your GitHub owner in `Cargo.toml`, `README.md` and
+`README.ru.md`.
+
+## Pushing changes
 
 ```powershell
-git remote add origin https://github.com/wellpopoff/fs_play.git
-git push -u origin main
-git push origin v0.2.0
+git add -A
+git commit -m "docs: describe the change"
+git push origin main
 ```
 
-If you use SSH:
+CI runs automatically on pushes and pull requests: format check, clippy, release
+build, tests and a portable artifact.
+
+## Publishing a new release
+
+1. Update the version in `Cargo.toml` and `installer/fs_play.iss`.
+2. Add notes to `CHANGELOG.md` and `CHANGELOG.ru.md`.
+3. Commit, tag and push:
 
 ```powershell
-git remote add origin git@github.com:wellpopoff/fs_play.git
-```
-
-## 2. Update placeholders
-
-Replace `wellpopoff` in:
-
-- `Cargo.toml` (`repository`, `homepage`, `documentation`);
-- `README.md` / `README.ru.md` badges and links.
-
-```powershell
-git add Cargo.toml README.md README.ru.md
-git commit -m "docs: set repository owner"
-```
-
-## 3. GitHub Actions
-
-The workflows `.github/workflows/ci.yml` and `release.yml` start automatically.
-No repository secrets are required:
-
-- CI runs on push/pull request: format, clippy, build, tests.
-- Release runs on a `v*` tag: builds the portable zip and the Inno Setup
-  installer and attaches them to the GitHub Release.
-
-To publish a new version:
-
-```powershell
-# bump version in Cargo.toml and installer/fs_play.iss, update CHANGELOG
 git commit -am "release: 0.2.1"
 git tag v0.2.1
 git push origin main --tags
 ```
 
-## 4. Optional: GitHub CLI
+The `Release` workflow (`.github/workflows/release.yml`) builds the portable zip
+and the Inno Setup installer and attaches both to the GitHub Release for the tag.
+No repository secrets are required (`GITHUB_TOKEN` is provided by Actions).
 
-If you install `gh` (`winget install GitHub.cli`) and authenticate:
+## Creating a new repository from scratch
+
+If you move the project to a new GitHub repository or organization:
 
 ```powershell
-gh repo create wellpopoff/fs_play --public --source . --remote origin --push
+gh repo create <owner>/fs_play --public --source . --remote origin --push
+git push origin v0.2.0
+```
+
+Without GitHub CLI: create an empty repository in the GitHub web interface, then
+
+```powershell
+git remote add origin https://github.com/<owner>/fs_play.git
+git push -u origin main
+git push origin v0.2.0
 ```
 
 ## What is not published
@@ -65,3 +61,6 @@ gh repo create wellpopoff/fs_play --public --source . --remote origin --push
 - `target/`, `tools/` (Cargo output, FFmpeg SDK, libclang);
 - `dist/` (release artifacts; CI builds them);
 - `tmp/`, `data/`, local settings and logs.
+
+FFmpeg shared libraries are not committed to git. The release workflow downloads
+FFmpeg 9.1 LGPL (BtbN) and packages it together with `LICENSE-FFmpeg.txt`.

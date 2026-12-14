@@ -91,6 +91,7 @@ Write-Step "Binary: $exe"
 
 if ($Release) {
     $outDir = Join-Path $distDir 'fs_play'
+    if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $outDir | Out-Null
     Copy-Item $exe $outDir -Force
     Copy-Item (Join-Path $ffmpegDir 'bin\*.dll') $outDir -Force
@@ -109,8 +110,9 @@ if ($Release) {
     }
     $screenshots = Join-Path $sessionDir 'docs\images'
     if (Test-Path $screenshots) {
-        New-Item -ItemType Directory -Force -Path (Join-Path $outDir 'docs') | Out-Null
-        Copy-Item $screenshots (Join-Path $outDir 'docs\images') -Recurse -Force
+        $imagesOut = Join-Path $outDir 'docs\images'
+        New-Item -ItemType Directory -Force -Path $imagesOut | Out-Null
+        Copy-Item (Join-Path $screenshots '*') $imagesOut -Recurse -Force
     }
     Write-Step "Portable folder: $outDir"
 

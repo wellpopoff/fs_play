@@ -47,7 +47,7 @@ English documentation: [README.md](README.md) · [docs/USER_GUIDE.md](docs/USER_
 
 ## Установка
 
-Скачайте с [Releases](https://github.com/wellpopoff/fs_play/releases):
+Скачайте в разделе [Releases](https://github.com/wellpopoff/fs_play/releases):
 
 - `fs_play-Setup-x64.exe` — установщик с ассоциациями, опцией автозапуска и
   ярлыком справки. Visual C++ Redistributable не требуется.

@@ -6,7 +6,7 @@
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6)
 
 **fs_play** is a Windows video player written in Rust with full FFmpeg support:
-GPU video output, D3D11VA hardware decoding, audio-clock synchronisation, tray,
+GPU video output, D3D11VA hardware decoding, audio-clock synchronization, tray,
 playlists, repeat modes and a fullscreen-first UI.
 
 Русская документация: [README.ru.md](README.ru.md) · [docs/USER_GUIDE.ru.md](docs/USER_GUIDE.ru.md)
@@ -21,7 +21,7 @@ playlists, repeat modes and a fullscreen-first UI.
 - **Audio**: AAC, MP3, AC3, FLAC, Opus, Vorbis, WAV; audio-only files are supported.
 - **D3D11VA** hardware decoding with automatic CPU fallback; NV12 planes are
   converted to RGB by a WGSL shader on the GPU.
-- **Audio master clock**: video is synchronised to audio playback.
+- **Audio master clock**: video is synchronized to audio playback.
 - **Fullscreen-first**: starts in fullscreen by default; only video is visible,
   controls and cursor appear on demand. Choose the fullscreen monitor in settings.
 - **Playlist** (file/folder/drag & drop), repeat off/all/one (one file by default),
@@ -45,7 +45,7 @@ playlists, repeat modes and a fullscreen-first UI.
 
 ## Install
 
-Download from [Releases](https://github.com/wellpopoff/fs_play/releases):
+Download from the [Releases](https://github.com/wellpopoff/fs_play/releases) section:
 
 - `fs_play-Setup-x64.exe` — installer with file associations, autostart option
   and help shortcut. No Visual C++ Redistributable is required.

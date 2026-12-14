@@ -6,7 +6,7 @@ body:
     id: problem
     attributes:
       label: Problem / use case
-      description: What are you trying to do? Why is the current behaviour insufficient?
+      description: What are you trying to do? Why is the current behavior insufficient?
     validations:
       required: true
   - type: textarea
