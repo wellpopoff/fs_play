@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fs_play — видеоплеер для Windows на Rust с поддержкой FFmpeg</title>
+  <meta name="description" content="fs_play — видеоплеер для Windows 10 и 11, написанный на Rust: полная поддержка FFmpeg, аппаратное декодирование D3D11VA, полноэкранный режим, плейлисты и работа в области уведомлений.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="fs_play — видеоплеер для Windows на Rust">
+  <meta property="og:description" content="Полная поддержка FFmpeg, аппаратное декодирование D3D11VA, синхронизация по звуку, плейлисты, режимы повтора и полноэкранный просмотр.">
+  <meta property="og:image" content="https://wellpopoff.github.io/fs_play/images/main-window.png">
+  <meta property="og:url" content="https://wellpopoff.github.io/fs_play/">
+  <link rel="icon" href="images/logo.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --bg: #0d1117;
+      --bg-soft: #121821;
+      --panel: #161d27;
+      --panel-2: #1b2430;
+      --border: #2a3442;
+      --text: #e8edf4;
+      --muted: #9fb0c3;
+      --accent: #5b9bff;
+      --accent-2: #7cc4ff;
+      --accent-ink: #07111f;
+      --radius: 16px;
+      --shadow: 0 24px 60px rgb(0 0 0 / 45%);
+      --max: 1120px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+      font-size: 17px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    img { max-width: 100%; height: auto; display: block; }
+
+    code {
+      font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+      font-size: 0.9em;
+      background: rgb(91 155 255 / 12%);
+      border: 1px solid rgb(91 155 255 / 20%);
+      border-radius: 6px;
+      padding: 0.1em 0.38em;
+      color: #cfe2ff;
+    }
+
+    .wrap {
+      width: min(100% - 40px, var(--max));
+      margin-inline: auto;
+    }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgb(13 17 23 / 86%);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      min-height: 64px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: 0.01em;
+    }
+
+    .brand:hover { text-decoration: none; }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 22px;
+      font-size: 0.95rem;
+    }
+
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    main { overflow: clip; }
+
+    section { padding: 74px 0; }
+
+    .hero {
+      padding: 46px 0 70px;
+      background:
+        radial-gradient(900px 480px at 82% 8%, rgb(91 155 255 / 18%), transparent 65%),
+        radial-gradient(700px 420px at 0% 30%, rgb(124 196 255 / 9%), transparent 60%);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 44px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      margin: 0 0 14px;
+      color: var(--accent-2);
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0 0 20px;
+      font-size: clamp(2.15rem, 5vw, 3.6rem);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+
+    h1 .name { color: var(--accent); }
+
+    .lead {
+      margin: 0 0 28px;
+      color: var(--muted);
+      font-size: 1.12rem;
+      max-width: 56ch;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 10px 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel-2);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.98rem;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:hover {
+      text-decoration: none;
+      transform: translateY(-1px);
+      border-color: var(--accent);
+    }
+
+    .btn.primary {
+      background: linear-gradient(180deg, #6aa6ff, #3d7ef0);
+      border-color: #6aa6ff;
+      color: var(--accent-ink);
+    }
+
+    .btn.primary:hover { border-color: #9cc4ff; }
+
+    .hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .hero-shot {
+      margin: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .hero-shot img { width: 100%; }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+    }
+
+    .section-head {
+      max-width: 68ch;
+      margin-bottom: 34px;
+    }
+
+    .section-head p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      padding: 24px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, var(--panel), var(--bg-soft));
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 1.1rem;
+      line-height: 1.35;
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.97rem;
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .gallery figure {
+      margin: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: var(--panel);
+    }
+
+    .gallery figure.wide { grid-column: 1 / -1; }
+
+    .gallery a { display: block; }
+    .gallery img { width: 100%; transition: opacity 0.15s ease; }
+    .gallery a:hover img { opacity: 0.9; }
+
+    .gallery figcaption {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.93rem;
+    }
+
+    .start-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .panel {
+      padding: 26px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel);
+    }
+
+    .panel h3 {
+      margin: 0 0 14px;
+      font-size: 1.15rem;
+    }
+
+    ol.steps {
+      margin: 0;
+      padding-left: 1.3em;
+      color: var(--muted);
+    }
+
+    ol.steps li { margin-bottom: 8px; }
+    ol.steps li:last-child { margin-bottom: 0; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.95rem;
+    }
+
+    th, td {
+      padding: 7px 0;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid rgb(42 52 66 / 70%);
+    }
+
+    tr:last-child td { border-bottom: 0; }
+    th { color: var(--muted); font-weight: 600; }
+    td:first-child { white-space: nowrap; padding-right: 14px; width: 46%; }
+    td { color: var(--muted); }
+
+    .download-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .download-card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 26px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, var(--panel), var(--bg-soft));
+    }
+
+    .download-card h3 { margin: 0; font-size: 1.18rem; }
+    .download-card p { margin: 0; color: var(--muted); font-size: 0.97rem; }
+    .download-card .btn { margin-top: auto; }
+    .download-card .spacer { flex: 1; }
+
+    .note {
+      margin: 0;
+      padding: 18px 22px;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 12px;
+      background: var(--bg-soft);
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    .note strong { color: var(--text); }
+
+    .docs-links {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px 22px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .docs-links a {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .docs-links a::before {
+      content: "→";
+      color: var(--accent);
+    }
+
+    .site-footer {
+      padding: 34px 0 46px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .footer-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px 28px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 20px;
+    }
+
+    @media (max-width: 860px) {
+      .hero-grid, .start-grid { grid-template-columns: 1fr; }
+      .docs-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .nav-links { display: none; }
+    }
+
+    @media (max-width: 620px) {
+      body { font-size: 16px; }
+      section { padding: 54px 0; }
+      .cards, .gallery, .download-grid, .docs-links { grid-template-columns: 1fr; }
+      .panel, .card, .download-card { padding: 20px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .btn { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="#top">
+        <img src="images/logo.svg" alt="" width="32" height="32">
+        <span>fs_play</span>
+      </a>
+      <nav class="nav-links" aria-label="Разделы страницы">
+        <a href="#features">Возможности</a>
+        <a href="#screenshots">Скриншоты</a>
+        <a href="#start">Быстрый старт</a>
+        <a href="#download">Установка</a>
+        <a href="#docs">Документация</a>
+        <a href="https://github.com/wellpopoff/fs_play" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <p class="eyebrow">Windows 10 и 11 · x64 · лицензия MIT</p>
+          <h1><span class="name">fs_play</span> — видеоплеер для Windows на Rust</h1>
+          <p class="lead">
+            Полная поддержка FFmpeg, аппаратное декодирование D3D11VA, синхронизация
+            по звуку, плейлисты и режимы повтора. Плеер запускается в полноэкранном
+            режиме, а панель управления и курсор появляются только при движении мыши.
+          </p>
+          <div class="actions">
+            <a class="btn primary" href="https://github.com/wellpopoff/fs_play/releases/latest/download/fs_play-Setup-x64.exe">Скачать установщик</a>
+            <a class="btn" href="https://github.com/wellpopoff/fs_play/releases/latest/download/fs_play-portable-x64.zip">Скачать портативную версию</a>
+          </div>
+          <p class="hint">Версия 0.2.0 · установщик — 61,9 МБ, архив — 79,8 МБ · <a href="https://github.com/wellpopoff/fs_play/releases">все релизы</a></p>
+        </div>
+        <figure class="hero-shot">
+          <a href="images/main-window.png">
+            <img src="images/main-window.png" alt="Главное окно fs_play с открытым видео и панелью управления" width="1424" height="771">
+          </a>
+        </figure>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Возможности</h2>
+          <p>Всё необходимое для просмотра видео на Windows — без лишних настроек и внешних зависимостей.</p>
+        </div>
+        <div class="cards">
+          <article class="card">
+            <h3>Полная поддержка FFmpeg 9.1</h3>
+            <p>
+              Контейнеры MP4, MKV, AVI, MOV, WebM, WMV, FLV, TS/M2TS и OGV; кодеки
+              H.264, HEVC (включая 10-бит), VP9, AV1 и MPEG-2; звук AAC, MP3, AC3,
+              FLAC, Opus, Vorbis и WAV. Аудиофайлы без видеодорожки тоже
+              воспроизводятся.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Аппаратное декодирование D3D11VA</h3>
+            <p>
+              Видео декодируется на видеокарте. Если нужный кодек или профиль не
+              поддерживается, плеер автоматически переходит на декодирование
+              средствами процессора. Кадры NV12 преобразуются в RGB шейдером WGSL
+              на GPU.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Синхронизация по звуку</h3>
+            <p>
+              Опорные часы — аудиопоток: видео подстраивается под него, поэтому
+              изображение и звук не расходятся. Если звуковой дорожки нет,
+              используются монотонные часы.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Полноэкранный просмотр</h3>
+            <p>
+              По умолчанию плеер запускается сразу в полноэкранном режиме:
+              отображается только видео. Панель управления и курсор появляются при
+              движении мыши. В настройках можно выбрать монитор.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Плейлисты и повтор</h3>
+            <p>
+              Добавляйте отдельные файлы и целые папки или перетаскивайте их в окно.
+              Повтор можно выключить, включить повтор всех файлов или повтор одного
+              файла. По умолчанию повторяется один файл; доступны перемешивание и
+              переход между файлами.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Область уведомлений и один экземпляр</h3>
+            <p>
+              При закрытии окно сворачивается в область уведомлений. Повторный запуск
+              передаёт файл уже работающему плееру (или показывает его окно), а новый
+              процесс завершается.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Интеграция с Windows</h3>
+            <p>
+              Пункт «Открыть с помощью» в контекстном меню, автозапуск для текущего
+              пользователя, тёмный заголовок окна и запрет сна во время просмотра.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Настройки сохраняются</h3>
+            <p>
+              Громкость, режим повтора, положение и размер окна, выбранный монитор и
+              другие параметры хранятся в <code>%APPDATA%\fs_play\settings.json</code>
+              и применяются при следующем запуске.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Скриншоты</h2>
+          <p>Щёлкните по изображению, чтобы открыть его в полном размере.</p>
+        </div>
+        <div class="gallery">
+          <figure>
+            <a href="images/playlist.png">
+              <img src="images/playlist.png" alt="Окно fs_play с открытой панелью плейлиста" loading="lazy">
+            </a>
+            <figcaption>Плейлист</figcaption>
+          </figure>
+          <figure>
+            <a href="images/settings.png">
+              <img src="images/settings.png" alt="Окно настроек fs_play" loading="lazy">
+            </a>
+            <figcaption>Настройки</figcaption>
+          </figure>
+          <figure>
+            <a href="images/help.png">
+              <img src="images/help.png" alt="Встроенное окно справки fs_play" loading="lazy">
+            </a>
+            <figcaption>Встроенная справка</figcaption>
+          </figure>
+          <figure>
+            <a href="images/fullscreen.jpg">
+              <img src="images/fullscreen.jpg" alt="Полноэкранный режим: на экране только видео" loading="lazy">
+            </a>
+            <figcaption>Полноэкранный режим: только видео</figcaption>
+          </figure>
+          <figure class="wide">
+            <a href="images/main-window.png">
+              <img src="images/main-window.png" alt="Главное окно fs_play с панелью управления" loading="lazy">
+            </a>
+            <figcaption>Главное окно</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="start">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Быстрый старт</h2>
+          <p>Четыре шага до первого просмотра и основные горячие клавиши.</p>
+        </div>
+        <div class="start-grid">
+          <div class="panel">
+            <h3>Первые шаги</h3>
+            <ol class="steps">
+              <li>Запустите <code>fs_play.exe</code> — по умолчанию плеер откроется в полноэкранном режиме.</li>
+              <li>Нажмите <code>Ctrl+O</code> или перетащите файл либо папку в окно.</li>
+              <li><code>F1</code> открывает встроенную справку, <code>F2</code> — настройки.</li>
+              <li><code>Esc</code> выходит из полноэкранного режима; вернуться в него можно клавишами <code>F11</code> или <code>Alt+Enter</code>.</li>
+            </ol>
+          </div>
+          <div class="panel">
+            <h3>Горячие клавиши</h3>
+            <table>
+              <tbody>
+                <tr><td><code>Пробел</code> / щелчок по видео</td><td>пуск и пауза</td></tr>
+                <tr><td><code>←</code> / <code>→</code></td><td>перемотка на 5 секунд назад и вперёд</td></tr>
+                <tr><td><code>Shift</code> + <code>←</code> / <code>→</code></td><td>перемотка на 30 секунд</td></tr>
+                <tr><td><code>↑</code> / <code>↓</code></td><td>громкость</td></tr>
+                <tr><td><code>M</code></td><td>выключить или включить звук</td></tr>
+                <tr><td><code>N</code> / <code>PageDown</code></td><td>следующий файл</td></tr>
+                <tr><td><code>P</code> / <code>PageUp</code></td><td>предыдущий файл или в начало</td></tr>
+                <tr><td><code>R</code></td><td>режим повтора</td></tr>
+                <tr><td><code>L</code></td><td>плейлист</td></tr>
+                <tr><td><code>F</code> / <code>F11</code> / <code>Alt+Enter</code></td><td>полноэкранный режим</td></tr>
+                <tr><td><code>Esc</code></td><td>выйти из полноэкранного режима или закрыть справку</td></tr>
+                <tr><td><code>Ctrl+O</code></td><td>открыть файл</td></tr>
+                <tr><td><code>F2</code> / <code>Ctrl+,</code></td><td>настройки</td></tr>
+                <tr><td><code>F1</code></td><td>справка</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="download">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Установка</h2>
+          <p>Выберите установщик или портативную версию — обе сборки содержат всё необходимое для работы.</p>
+        </div>
+        <div class="download-grid">
+          <article class="download-card">
+            <h3>Установщик</h3>
+            <p><code>fs_play-Setup-x64.exe</code></p>
+            <p>
+              Создаёт ярлыки, по желанию добавляет ассоциации файлов и автозапуск,
+              устанавливает справку. При удалении установленные файлы и ассоциации
+              удаляются.
+            </p>
+            <div class="spacer"></div>
+            <a class="btn primary" href="https://github.com/wellpopoff/fs_play/releases/latest/download/fs_play-Setup-x64.exe">Скачать установщик</a>
+          </article>
+          <article class="download-card">
+            <h3>Портативная версия</h3>
+            <p><code>fs_play-portable-x64.zip</code></p>
+            <p>
+              Распакуйте архив в любую папку и запустите <code>fs_play.exe</code>.
+              Установка не требуется.
+            </p>
+            <div class="spacer"></div>
+            <a class="btn" href="https://github.com/wellpopoff/fs_play/releases/latest/download/fs_play-portable-x64.zip">Скачать архив</a>
+          </article>
+        </div>
+        <p class="note">
+          <strong>Требуется Windows 10 или 11 (x64).</strong> Visual C++ Redistributable
+          не нужен: библиотека времени выполнения C включена в исполняемый файл
+          статически, библиотеки FFmpeg поставляются вместе с плеером. Исполняемый
+          файл не подписан, поэтому при первом запуске SmartScreen может показать
+          предупреждение: выберите «Подробнее» → «Выполнить в любом случае».
+        </p>
+      </div>
+    </section>
+
+    <section id="docs">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Документация</h2>
+          <p>Подробные руководства, ответы на частые вопросы и описание устройства проекта.</p>
+        </div>
+        <ul class="docs-links">
+          <li><a href="https://github.com/wellpopoff/fs_play/blob/main/docs/USER_GUIDE.ru.md">Руководство пользователя</a></li>
+          <li><a href="HELP.html">Справка (HTML)</a></li>
+          <li><a href="https://github.com/wellpopoff/fs_play/blob/main/docs/BUILDING.ru.md">Сборка из исходников</a></li>
+          <li><a href="https://github.com/wellpopoff/fs_play/blob/main/docs/ARCHITECTURE.ru.md">Архитектура</a></li>
+          <li><a href="https://github.com/wellpopoff/fs_play/blob/main/docs/FAQ.ru.md">Вопросы и ответы</a></li>
+          <li><a href="https://github.com/wellpopoff/fs_play/blob/main/CHANGELOG.ru.md">История изменений</a></li>
+          <li><a href="https://github.com/wellpopoff/fs_play/blob/main/ROADMAP.ru.md">Планы развития</a></li>
+          <li><a href="https://github.com/wellpopoff/fs_play/blob/main/CONTRIBUTING.ru.md">Участие в проекте</a></li>
+          <li><a href="https://github.com/wellpopoff/fs_play/blob/main/SECURITY.ru.md">Безопасность</a></li>
+          <li><a href="https://github.com/wellpopoff/fs_play/blob/main/README.md">Documentation in English</a></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <p style="margin: 0;">
+        Исходный код распространяется по лицензии MIT. FFmpeg подключается
+        динамически как внешние библиотеки под лицензией LGPL 2.1+.
+      </p>
+      <div class="footer-links">
+        <a href="https://github.com/wellpopoff/fs_play" rel="noopener">GitHub</a>
+        <a href="https://github.com/wellpopoff/fs_play/releases" rel="noopener">Релизы</a>
+        <a href="https://github.com/wellpopoff/fs_play/issues" rel="noopener">Сообщить об ошибке</a>
+        <a href="https://github.com/wellpopoff/fs_play/blob/main/LICENSE" rel="noopener">Лицензия</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
