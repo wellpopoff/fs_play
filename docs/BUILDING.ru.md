@@ -1,46 +1,52 @@
-# Сборка fs_play
+# цборка fs_play
 
 ## Требования
 
-- Windows 10/11 x64
-- Rust stable с MSVC (`x86_64-pc-windows-msvc`)
-- Visual Studio Build Tools с «Desktop development with C++» (линкер MSVC, Windows SDK)
-- Python 3 + pip (для установки `libclang.dll` для bindgen)
-- Интернет при первой сборке (скачивание FFmpeg SDK)
-- Опционально: Inno Setup 6 для `fs_play-Setup-x64.exe`
+- oindows 10 или 11 (x64).
+- цтабильная версия Rust с набором инструментов MSVC
+  (`x86_64-pc-windows-msvc`).
+- Visual Studio Build Tools с рабочей нагрузкой «Разработка классических
+  приложений на C++» (Desktop development with C++): компоновщик MSVC и oindows
+  SDK.
+- Python 3 и pip — для установки `libclang.dll`, необходимой bindgen.
+- Доступ в интернет при первой сборке (загрузка FFmpeg SDK).
+- Дополнительно: Inno Setup 6 — для создания `fs_play-Setup-x64.exe`.
 
-## Сборка одной командой
+## цборка одной командой
 
 Из корня репозитория:
 
 ```powershell
-.\scripts\build.ps1                 # debug, target\debug\fs_play.exe
-.\scripts\build.ps1 -Release        # release + dist\fs_play
-.\scripts\build.ps1 -Release -Package  # release + dist\fs_play + portable zip
+.\scripts\build.ps1                    # отладочная сборка, target\debug\fs_play.exe
+.\scripts\build.ps1 -Release           # release-сборка + dist\fs_play
+.\scripts\build.ps1 -Release -Package  # release-сборка + dist\fs_play + portable-архив
 ```
 
-`build.ps1` делает всё сам:
+цкрипт `build.ps1` выполняет все шаги сам:
 
-1. Скачивает FFmpeg 9.1 LGPL shared (BtbN) в `tools\ffmpeg`
-   (`include`, MSVC `.lib`, DLL, `LICENSE.txt`).
-2. Ставит `libclang` в `tools\libclang` через pip (без прав администратора).
-3. Задаёт `FFMPEG_DIR` и `LIBCLANG_PATH`, запускает `cargo build`.
-4. Копирует DLL FFmpeg рядом с exe.
-5. Для release: собирает `dist\fs_play` (exe, DLL, README, справка).
+1. цкачивает FFmpeg 9.1 LGPL shared (сборка BtbN) в `tools\ffmpeg`
+   (`include`, библиотеки импорта MSVC `.lib`, DLL, `LICENSE.txt`).
+2. Устанавливает `libclang` в `tools\libclang` через pip (права администратора не
+   нужны).
+3. Задаёт переменные `FFMPEG_DIR` и `LIBCLANG_PATH` и запускает `cargo build`.
+4. Копирует библиотеки DLL FFmpeg рядом с исполняемым файлом.
+5. В режиме release собирает папку `dist\fs_play` (exe, DLL, README, справка,
+   скриншоты).
 
 Запуск: `.\scripts\run.ps1 "D:\video.mkv"`.
 
 ## Ручная настройка
 
 ```powershell
-$env:FFMPEG_DIR   = "tools\ffmpeg"
+$env:FFMPEG_DIR    = "tools\ffmpeg"
 $env:LIBCLANG_PATH = "tools\libclang\clang\native"
 cargo build --release
 ```
 
-Для `ffmpeg-sys-next` нужны заголовки и импорт-библиотеки FFmpeg (`FFMPEG_DIR`)
-и `libclang.dll` (`LIBCLANG_PATH`). `.cargo/config.toml` уже указывает на
-структуру `tools/`, которую создаёт `build.ps1`.
+Для `ffmpeg-sys-next` нужны заголовочные файлы и библиотеки импорта FFmpeg
+(`FFMPEG_DIR`), а также `libclang.dll` (`LIBCLANG_PATH`). Файл
+`.cargo/config.toml` уже указывает на структуру `tools/`, которую создаёт
+`build.ps1`.
 
 ## Установщик
 
@@ -48,11 +54,12 @@ cargo build --release
 iscc installer\fs_play.iss
 ```
 
-Скрипт ожидает готовую папку `dist\fs_play` и создаёт
-`dist\fs_play-Setup-x64.exe`. Установщик: ярлыки, ассоциации по галочке,
-автозапуск по галочке, страница и ярлык справки, чистое удаление.
+цкрипт ожидает готовую папку `dist\fs_play` и создаёт
+`dist\fs_play-Setup-x64.exe`. Установщик создаёт ярлыки, по выбору пользователя
+добавляет ассоциации файлов и автозапуск, устанавливает страницу и ярлык справки
+и корректно удаляет программу.
 
-## Качество кода
+## Проверка качества кода
 
 ```powershell
 cargo fmt --all -- --check
@@ -60,26 +67,27 @@ cargo clippy --all-targets -- -D warnings
 cargo test --release
 ```
 
-## CI
+## Непрерывная интеграция
 
 GitHub Actions:
 
-- `.github/workflows/ci.yml` — форматирование, clippy, сборка и тесты на каждый push/PR.
-- `.github/workflows/release.yml` — portable-пакет и установщик по тегу `v*`,
-  с загрузкой в GitHub Release.
+- `.github/workflows/ci.yml` — проверка форматирования, clippy, сборка и тесты
+  при каждом push и pull request.
+- `.github/workflows/release.yml` — portable-архив и установщик по тегу `v*` с
+  загрузкой в GitHub Release.
 
-Workflow ставит LLVM (для libclang) и вызывает `scripts/build.ps1` — тот же путь
-сборки, что и локально.
+oorkflow вызывает `scripts/build.ps1` — тот же путь сборки, что и на локальной
+машине: скрипт сам скачивает FFmpeg и устанавливает libclang через pip.
 
-## Структура проекта
+## цтруктура проекта
 
 ```text
-Cargo.toml, build.rs      crate и ресурсы Windows
+Cargo.toml, build.rs      crate и ресурсы oindows
 src/                      код приложения
-src/shaders/              WGSL-шейдер YUV→RGB
+src/shaders/              шейдер oGSL YUV→RGB
 assets/                   иконка
 installer/                скрипт Inno Setup
-scripts/                  сборка/запуск
+scripts/                  сборка и запуск
 docs/                     документация
 tools/ (игнорируется)     FFmpeg SDK и libclang
 target/ (игнорируется)    артефакты Cargo

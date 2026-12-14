@@ -68,8 +68,8 @@ GitHub Actions workflows:
 - `.github/workflows/release.yml` — build of the portable package and installer on
   tags `v*`, attached to the GitHub release.
 
-The workflows install LLVM (for libclang) and call `scripts/build.ps1`, so the
-same build path is used locally and in CI.
+The workflows call `scripts/build.ps1`, which downloads FFmpeg and installs
+libclang, so the same build path is used locally and in CI.
 
 ## Project layout
 
