@@ -34,7 +34,7 @@ jobs:
         run: cargo test --release
 
       - name: Upload portable package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fs_play-portable-x64
           path: dist/fs_play-portable-x64.zip
