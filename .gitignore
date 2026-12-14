@@ -1,0 +1,27 @@
+# Session metadata (not part of the distributed project)
+SESSION.md
+session.json
+
+# Build output and downloaded SDKs
+/target/
+/dist/
+/tools/
+/tmp/
+/data/
+
+# Local settings / logs
+settings.json
+*.log
+*.pdb
+*.ilk
+
+# Environment and secrets
+.env
+.env.*
+
+# IDE / OS
+.vs/
+.idea/
+.vscode/
+Thumbs.db
+Desktop.ini

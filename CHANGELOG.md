@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to this project.
+
+## [0.2.0] — 2026-12-14
+
+### Added
+
+- Fullscreen-on-start is the default (configurable).
+- Monitor selection for fullscreen mode, applied immediately.
+- Built-in help window (`F1`, `?` button, tray menu, settings).
+- Detailed `HELP.html` / `HELP.txt` shipped with the player and shown by the installer;
+  Start-menu help shortcut.
+- Audio-only playback (MP3/FLAC/WAV/OGG) with an “AUDIO” screen.
+- Persistence for all user settings: volume, mute, repeat, shuffle, close-to-tray,
+  autostart, hardware decoding, fullscreen start, monitor, playlist visibility,
+  last folder, window position and client size.
+- Fallback single-instance detection via the process list.
+- GitHub CI/release workflows (repository preparation).
+
+### Changed
+
+- Renamed the product, executable, installer, registry keys, tray, documentation and
+  settings folder to **fs_play**.
+- Settings from the old `RustPlayer` folder are migrated automatically; legacy
+  registry entries are removed.
+- Settings schema versioning (`settings_version`); old files are migrated.
+
+### Fixed
+
+- Named-pipe race could lose the file forwarded by a second launch.
+- `Applications\<exe>.exe` registry key was created with a duplicated extension.
+- Double-click on video no longer toggles pause (single-click pause is deferred).
+- Window geometry was not restored after leaving fullscreen; size drifted because
+  outer and inner sizes were mixed.
+- “System/default” monitor no longer forces the primary monitor.
+- Hidden tray window requested repaints every 4 ms.
+- No-op registry values/keys were left behind on uninstall.
+- Audio device rate/channels were hardcoded; planar frames produced silence.
+- Audio after seek started at a keyframe and lost A/V sync.
+- JSON settings with a UTF-8 BOM were ignored.
+
+## [0.1.0] — 2026-12-14
+
+First working build: FFmpeg 9.1 decoding, D3D11VA, NV12 GPU shader, audio clock,
+playlist, repeat, tray, associations, autostart, installer and portable package.

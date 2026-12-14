@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>fs_play — help</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; padding:32px 20px 64px; background:#0b0c0f; color:#e2e6ee;
+         font:15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width:900px; margin:0 auto; }
+  h1 { font-size:32px; margin:0 0 4px; }
+  h2 { font-size:21px; margin:32px 0 10px; color:#8fc1ff; }
+  p, li { margin:6px 0; }
+  ul { padding-left:22px; }
+  code, kbd { font-family:Consolas,"Cascadia Mono",monospace; font-size:13px;
+    background:#1a1d24; border:1px solid #272b35; border-radius:4px; padding:1px 5px; }
+  .meta { color:#9aa1b1; margin-bottom:20px; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 18px; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid #232733; }
+  th { color:#9aa1b1; }
+  footer { color:#7d8595; font-size:12.5px; margin-top:40px; border-top:1px solid #232733; padding-top:14px; }
+</style>
+</head>
+<body>
+<main>
+<h1>fs_play</h1>
+<div class="meta">Windows 10/11 video player with full FFmpeg support.<br>
+Version 0.2.0 · FFmpeg 9.1 (LGPL shared)</div>
+
+<h2>Playback</h2>
+<ul>
+  <li>Containers: MP4, MKV, AVI, MOV, WebM, WMV, FLV, TS/M2TS, OGV and anything FFmpeg opens.</li>
+  <li>Video: H.264, HEVC (including 10-bit), VP9, AV1, MPEG-2, VP8 and more.</li>
+  <li>Audio: AAC, MP3, AC3, FLAC, Opus, Vorbis, WAV. Audio-only files play on the AUDIO screen.</li>
+  <li>D3D11VA hardware decoding with automatic CPU fallback.</li>
+  <li>Video is synchronised to the audio clock.</li>
+</ul>
+
+<h2>Hotkeys</h2>
+<table>
+  <tr><th>Keys</th><th>Action</th></tr>
+  <tr><td><kbd>Space</kbd> / click on video</td><td>play / pause</td></tr>
+  <tr><td><kbd>←</kbd> / <kbd>→</kbd></td><td>−5 / +5 seconds</td></tr>
+  <tr><td><kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd></td><td>−30 / +30 seconds</td></tr>
+  <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>volume</td></tr>
+  <tr><td><kbd>M</kbd></td><td>mute</td></tr>
+  <tr><td><kbd>N</kbd>, <kbd>PageDown</kbd></td><td>next file</td></tr>
+  <tr><td><kbd>P</kbd>, <kbd>PageUp</kbd></td><td>previous file / restart</td></tr>
+  <tr><td><kbd>R</kbd></td><td>repeat mode</td></tr>
+  <tr><td><kbd>L</kbd></td><td>playlist</td></tr>
+  <tr><td><kbd>F</kbd>, <kbd>F11</kbd>, <kbd>Alt+Enter</kbd></td><td>fullscreen</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>leave fullscreen / close help</td></tr>
+  <tr><td><kbd>Ctrl+O</kbd></td><td>open file</td></tr>
+  <tr><td><kbd>F2</kbd>, <kbd>Ctrl+,</kbd></td><td>settings</td></tr>
+  <tr><td><kbd>F1</kbd></td><td>help</td></tr>
+</table>
+
+<h2>Fullscreen and monitor</h2>
+<ul>
+  <li>Starts in fullscreen by default; can be disabled in settings.</li>
+  <li>In fullscreen only video is visible; the transport bar and cursor appear on mouse/key activity.</li>
+  <li>Select the monitor in Settings → “Monitor for fullscreen”. “System (default)” keeps the current monitor.</li>
+</ul>
+
+<h2>Playlist and repeat</h2>
+<ul>
+  <li>Open files or folders, or drag them into the window.</li>
+  <li>Repeat: off / all / one (one file by default), shuffle in the playlist panel.</li>
+</ul>
+
+<h2>Tray and single instance</h2>
+<ul>
+  <li>Closing hides the player to the tray; a click shows/hides the window.</li>
+  <li>Tray menu: show/hide, pause, next, repeat, help, exit.</li>
+  <li>Only one copy runs: a second launch forwards the file or shows the window.</li>
+</ul>
+
+<h2>Settings</h2>
+<p>Close to tray, autostart, hardware decoding, fullscreen start, monitor, file
+associations. Saved in <code>%APPDATA%\fs_play\settings.json</code>.</p>
+
+<h2>Command line</h2>
+<pre><code>fs_play.exe "D:\video.mkv"
+fs_play.exe --register / --unregister
+fs_play.exe --autostart / --no-autostart</code></pre>
+
+<h2>Troubleshooting</h2>
+<ul>
+  <li><b>SmartScreen:</b> unsigned exe — “More info” → “Run anyway”.</li>
+  <li><b>Windows 11:</b> pick the player manually in “Open with”.</li>
+  <li><b>4K stutters:</b> check for D3D11VA in the status bar, update the GPU driver.</li>
+  <li><b>No sound:</b> check the default output device and system volume.</li>
+</ul>
+
+<h2>Licenses</h2>
+<p>Code: MIT. FFmpeg: LGPL 2.1+ shared libraries, see <code>LICENSE-FFmpeg.txt</code> next to the executable.</p>
+
+<footer>fs_play 0.2.0 · FFmpeg 9.1 (LGPL shared) · Windows 10/11 x64</footer>
+</main>
+</body>
+</html>

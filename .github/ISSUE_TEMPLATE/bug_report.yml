@@ -1,0 +1,62 @@
+name: Bug report
+description: Report a crash, playback problem or incorrect behaviour
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! Please include enough detail to reproduce the issue.
+        Do not attach copyrighted media you cannot share.
+  - type: input
+    id: version
+    attributes:
+      label: fs_play version
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 23H2 (22631)"
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and driver
+      placeholder: "NVIDIA RTX 4070, driver 566.36"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open file ...
+        2. Press ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+  - type: textarea
+    id: media
+    attributes:
+      label: Media details
+      description: Container, video/audio codec, resolution. Status bar shows CPU or D3D11VA.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Run fs_play.exe from a terminal and paste relevant lines (no personal paths).
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues
+          required: true
+        - label: I use the latest release
+          required: true
