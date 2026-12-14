@@ -10,7 +10,7 @@ Create an empty repository on GitHub (no README, no .gitignore), for example
 `fs_play`. Then connect it:
 
 ```powershell
-git remote add origin https://github.com/<OWNER>/fs_play.git
+git remote add origin https://github.com/wellpopoff/fs_play.git
 git push -u origin main
 git push origin v0.2.0
 ```
@@ -18,12 +18,12 @@ git push origin v0.2.0
 If you use SSH:
 
 ```powershell
-git remote add origin git@github.com:<OWNER>/fs_play.git
+git remote add origin git@github.com:wellpopoff/fs_play.git
 ```
 
 ## 2. Update placeholders
 
-Replace `<OWNER>` in:
+Replace `wellpopoff` in:
 
 - `Cargo.toml` (`repository`, `homepage`, `documentation`);
 - `README.md` / `README.ru.md` badges and links.
@@ -56,7 +56,7 @@ git push origin main --tags
 If you install `gh` (`winget install GitHub.cli`) and authenticate:
 
 ```powershell
-gh repo create <OWNER>/fs_play --public --source . --remote origin --push
+gh repo create wellpopoff/fs_play --public --source . --remote origin --push
 ```
 
 ## What is not published

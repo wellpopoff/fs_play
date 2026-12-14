@@ -1,7 +1,7 @@
 # fs_play
 
-[![CI](https://github.com/<OWNER>/fs_play/actions/workflows/ci.yml/badge.svg)](https://github.com/<OWNER>/fs_play/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/<OWNER>/fs_play)](https://github.com/<OWNER>/fs_play/releases)
+[![CI](https://github.com/wellpopoff/fs_play/actions/workflows/ci.yml/badge.svg)](https://github.com/wellpopoff/fs_play/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/wellpopoff/fs_play)](https://github.com/wellpopoff/fs_play/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6)
 
@@ -35,7 +35,7 @@ playlists, repeat modes and a fullscreen-first UI.
 
 ## Install
 
-Download from [Releases](https://github.com/<OWNER>/fs_play/releases):
+Download from [Releases](https://github.com/wellpopoff/fs_play/releases):
 
 - `fs_play-Setup-x64.exe` — installer with file associations, autostart option
   and help shortcut. No Visual C++ Redistributable is required.
