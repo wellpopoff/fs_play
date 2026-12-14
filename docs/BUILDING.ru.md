@@ -1,18 +1,18 @@
-# цборка fs_play
+# Сборка fs_play
 
 ## Требования
 
-- oindows 10 или 11 (x64).
-- цтабильная версия Rust с набором инструментов MSVC
+- Windows 10 или 11 (x64).
+- Стабильная версия Rust с набором инструментов MSVC
   (`x86_64-pc-windows-msvc`).
 - Visual Studio Build Tools с рабочей нагрузкой «Разработка классических
-  приложений на C++» (Desktop development with C++): компоновщик MSVC и oindows
+  приложений на C++» (Desktop development with C++): компоновщик MSVC и Windows
   SDK.
 - Python 3 и pip — для установки `libclang.dll`, необходимой bindgen.
 - Доступ в интернет при первой сборке (загрузка FFmpeg SDK).
 - Дополнительно: Inno Setup 6 — для создания `fs_play-Setup-x64.exe`.
 
-## цборка одной командой
+## Сборка одной командой
 
 Из корня репозитория:
 
@@ -22,9 +22,9 @@
 .\scripts\build.ps1 -Release -Package  # release-сборка + dist\fs_play + portable-архив
 ```
 
-цкрипт `build.ps1` выполняет все шаги сам:
+Скрипт `build.ps1` выполняет все шаги сам:
 
-1. цкачивает FFmpeg 9.1 LGPL shared (сборка BtbN) в `tools\ffmpeg`
+1. Скачивает FFmpeg 9.1 LGPL shared (сборка BtbN) в `tools\ffmpeg`
    (`include`, библиотеки импорта MSVC `.lib`, DLL, `LICENSE.txt`).
 2. Устанавливает `libclang` в `tools\libclang` через pip (права администратора не
    нужны).
@@ -54,10 +54,24 @@ cargo build --release
 iscc installer\fs_play.iss
 ```
 
-цкрипт ожидает готовую папку `dist\fs_play` и создаёт
+Скрипт ожидает готовую папку `dist\fs_play` и создаёт
 `dist\fs_play-Setup-x64.exe`. Установщик создаёт ярлыки, по выбору пользователя
 добавляет ассоциации файлов и автозапуск, устанавливает страницу и ярлык справки
 и корректно удаляет программу.
+
+## Иконки
+
+Мастер-иконка приложения — `assets/icon.svg`. Набор растровых иконок
+(многомасштабный `assets/fs_play.ico`, иконки трея и интерфейса в
+`assets/icons/`) генерируется скриптом:
+
+```powershell
+python scripts\make_icons.py
+```
+
+Скрипту нужны Pillow и numpy; превью сохраняются в `tmp\icons-preview\`.
+Иконки интерфейса встраиваются в исполняемый файл как RGBA-данные и
+загружаются модулем `src/ui_icons.rs`.
 
 ## Проверка качества кода
 
@@ -76,18 +90,19 @@ GitHub Actions:
 - `.github/workflows/release.yml` — portable-архив и установщик по тегу `v*` с
   загрузкой в GitHub Release.
 
-oorkflow вызывает `scripts/build.ps1` — тот же путь сборки, что и на локальной
+Сценарий вызывает `scripts/build.ps1` — тот же путь сборки, что и на локальной
 машине: скрипт сам скачивает FFmpeg и устанавливает libclang через pip.
 
-## цтруктура проекта
+## Структура проекта
 
 ```text
-Cargo.toml, build.rs      crate и ресурсы oindows
+Cargo.toml, build.rs      crate и ресурсы Windows
 src/                      код приложения
-src/shaders/              шейдер oGSL YUV→RGB
-assets/                   иконка
+src/shaders/              шейдер WGSL YUV→RGB
+src/ui/                   тема и стилизованные виджеты egui
+assets/                   иконки и мастер-SVG
 installer/                скрипт Inno Setup
-scripts/                  сборка и запуск
+scripts/                  сборка, запуск и генерация иконок
 docs/                     документация
 tools/ (игнорируется)     FFmpeg SDK и libclang
 target/ (игнорируется)    артефакты Cargo

@@ -3,19 +3,28 @@ use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use eframe::egui;
+use eframe::egui::Color32;
 use eframe::egui_wgpu;
 
 use crate::config::Settings;
 use crate::platform::tray::{Tray, TrayAction};
 use crate::platform::window::{self, MonitorInfo};
 use crate::playback::{FrameData, Player, Snapshot};
+use crate::ui::theme::{
+    self, ACCENT, ACCENT_LIGHT, ACCENT_TINT, BG, BG_DEEP, BORDER, DANGER, ON_ACCENT, SUCCESS,
+    SURFACE, SURFACE_2, TEXT, TEXT_DIM, TEXT_FAINT, body_font, heading_font, mono_font,
+};
+use crate::ui::widgets::{
+    badge, card_frame, chip_button, glass_frame, icon_button, key_cap, modal_frame, primary_button,
+    primary_icon_button, secondary_button, seek_bar, toggle_row, volume_slider,
+};
+use crate::ui_icons::UiIcons;
 use crate::video_renderer::YuvRenderer;
 
 pub const APP_NAME: &str = "fs_play";
 
-const BG: egui::Color32 = egui::Color32::from_rgb(10, 11, 14);
-const TEXT_DIM: egui::Color32 = egui::Color32::from_rgb(140, 146, 160);
 const CONTROLS_IDLE: Duration = Duration::from_millis(2500);
+const APP_ICON: &[u8] = include_bytes!("../assets/icons/app-64.rgba");
 
 const MEDIA_EXTENSIONS: &[&str] = &[
     "mp4", "mkv", "avi", "mov", "webm", "wmv", "flv", "ts", "m4v", "mpg", "mpeg", "m2ts", "3gp",
@@ -74,7 +83,12 @@ pub fn run(
         let mut builder = egui::ViewportBuilder::default()
             .with_title(APP_NAME)
             .with_inner_size(settings.window_size.unwrap_or([1280.0, 720.0]))
-            .with_min_inner_size([720.0, 420.0]);
+            .with_min_inner_size([720.0, 420.0])
+            .with_icon(egui::IconData {
+                rgba: APP_ICON.to_vec(),
+                width: 64,
+                height: 64,
+            });
         if let Some(position) = settings.window_pos {
             builder = builder.with_position(egui::pos2(position[0], position[1]));
         }
@@ -108,6 +122,7 @@ pub struct PlayerApp {
     yuv: Option<YuvRenderer>,
     texture: Option<egui::TextureHandle>,
     texture_size: [usize; 2],
+    icons: UiIcons,
 
     playlist: Vec<PathBuf>,
     current: usize,
@@ -166,6 +181,7 @@ struct Actions {
     open_settings: bool,
     open_help: bool,
     close_help: bool,
+    close_settings: bool,
 }
 
 impl PlayerApp {
@@ -176,11 +192,12 @@ impl PlayerApp {
         settings: Settings,
         incoming: Receiver<String>,
     ) -> Self {
-        configure_style(ctx);
+        theme::configure(ctx);
         let player = Player::new();
         let repeat = RepeatMode::from_str(&settings.repeat);
         let start_fullscreen = settings.start_fullscreen;
         let tray = Tray::new();
+        let icons = UiIcons::new(ctx);
         let mut app = Self {
             player,
             ffmpeg_info,
@@ -188,6 +205,7 @@ impl PlayerApp {
             yuv: None,
             texture: None,
             texture_size: [0, 0],
+            icons,
             playlist: Vec::new(),
             current: 0,
             repeat,
@@ -613,142 +631,224 @@ impl PlayerApp {
         if !self.show_settings {
             return;
         }
-        let mut open = true;
-        egui::Window::new("Настройки")
-            .open(&mut open)
-            .resizable(false)
-            .collapsible(false)
-            .default_width(420.0)
+        let mut close = false;
+        let modal = egui::Modal::new(egui::Id::unique("settings_modal"))
+            .backdrop_color(egui::Color32::from_black_alpha(150))
+            .frame(modal_frame())
             .show(ctx, |ui| {
-                let mut close_to_tray = self.settings.close_to_tray;
-                if ui
-                    .checkbox(&mut close_to_tray, "Закрывать окно в трей")
-                    .changed()
-                {
-                    self.settings.close_to_tray = close_to_tray;
-                    self.dirty = true;
-                }
-
-                let mut autostart = self.settings.autostart;
-                if ui
-                    .checkbox(&mut autostart, "Запускать вместе с Windows")
-                    .changed()
-                {
-                    if crate::config::set_autostart(autostart) {
-                        self.settings.autostart = autostart;
-                        self.dirty = true;
-                    } else {
-                        ui.label(
-                            egui::RichText::new("Не удалось изменить автозапуск")
-                                .color(egui::Color32::from_rgb(235, 110, 110)),
-                        );
-                    }
-                }
-
-                let mut hardware = self.settings.hardware_decoding;
-                if ui
-                    .checkbox(&mut hardware, "Аппаратное декодирование (D3D11VA)")
-                    .changed()
-                {
-                    self.settings.hardware_decoding = hardware;
-                    self.player.set_hardware_decoding(hardware);
-                    self.dirty = true;
-                }
-
-                let mut start_fullscreen = self.settings.start_fullscreen;
-                if ui
-                    .checkbox(
-                        &mut start_fullscreen,
-                        "Запускать сразу в полноэкранном режиме",
-                    )
-                    .changed()
-                {
-                    self.settings.start_fullscreen = start_fullscreen;
-                    self.dirty = true;
-                }
-
-                let mut selected_monitor = self.settings.fullscreen_monitor.clone();
-                let mut monitor_changed = false;
-                let monitors = self.monitors.clone();
-                let current_label = selected_monitor
-                    .as_ref()
-                    .and_then(|device| monitors.iter().find(|monitor| &monitor.device == device))
-                    .map(|monitor| monitor.label())
-                    .unwrap_or_else(|| "Системный (по умолчанию)".to_string());
-                egui::ComboBox::from_label("Монитор для полного экрана")
-                    .selected_text(current_label)
-                    .show_ui(ui, |ui| {
-                        if ui
-                            .selectable_label(
-                                selected_monitor.is_none(),
-                                "Системный (по умолчанию)",
-                            )
-                            .clicked()
-                        {
-                            selected_monitor = None;
-                            monitor_changed = true;
-                        }
-                        for monitor in &monitors {
-                            let is_selected =
-                                selected_monitor.as_deref() == Some(monitor.device.as_str());
-                            if ui.selectable_label(is_selected, monitor.label()).clicked() {
-                                selected_monitor = Some(monitor.device.clone());
-                                monitor_changed = true;
-                            }
+                ui.set_width(470.0);
+                ui.horizontal(|ui| {
+                    ui.add(egui::Image::new((
+                        self.icons.settings.id(),
+                        egui::vec2(22.0, 22.0),
+                    )));
+                    ui.label(
+                        egui::RichText::new("Настройки")
+                            .font(heading_font(22.0))
+                            .color(TEXT),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if secondary_button(ui, "Закрыть", None).clicked() {
+                            close = true;
                         }
                     });
-                if monitor_changed {
-                    self.settings.fullscreen_monitor = selected_monitor;
-                    self.dirty = true;
-                    if self.fullscreen {
-                        self.exit_fullscreen(ctx);
-                        self.reenter_fullscreen = true;
-                    }
-                }
-
-                ui.add_space(6.0);
-                ui.separator();
-                ui.label("Связать видеофайлы с плеером (пункт «Открыть с помощью»):");
-                ui.horizontal(|ui| {
-                    if ui.button("Зарегистрировать").clicked() {
-                        match crate::platform::associations::register() {
-                            Ok(()) => log::info!("file associations registered"),
-                            Err(err) => log::error!("file associations: {err}"),
-                        }
-                    }
-                    if ui.button("Удалить связи").clicked() {
-                        match crate::platform::associations::unregister() {
-                            Ok(()) => log::info!("file associations removed"),
-                            Err(err) => log::error!("file associations: {err}"),
-                        }
-                    }
                 });
-
-                ui.add_space(6.0);
-                ui.separator();
                 ui.label(
-                    egui::RichText::new(&self.ffmpeg_info)
-                        .monospace()
-                        .size(11.0)
+                    egui::RichText::new("Поведение, воспроизведение и интеграция с Windows")
+                        .font(body_font(12.5))
                         .color(TEXT_DIM),
                 );
-                ui.label(
-                    egui::RichText::new(format!(
-                        "Настройки: {}",
-                        crate::config::config_path().display()
-                    ))
-                    .size(10.0)
-                    .color(TEXT_DIM),
-                );
-                if ui.button("Закрыть").clicked() {
-                    self.show_settings = false;
-                }
-                if ui.button("Справка").clicked() {
-                    self.show_settings = false;
-                    self.show_help = true;
-                }
+                ui.add_space(8.0);
+                egui::ScrollArea::vertical()
+                    .max_height(580.0)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        card_frame().show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(
+                                egui::RichText::new("ПОВЕДЕНИЕ")
+                                    .font(body_font(10.5))
+                                    .color(ACCENT_LIGHT),
+                            );
+                            ui.add_space(2.0);
+                            let mut close_to_tray = self.settings.close_to_tray;
+                            if toggle_row(
+                                ui,
+                                "Закрывать окно в трей",
+                                "Сворачивать окно вместо выхода из программы",
+                                &mut close_to_tray,
+                            ) {
+                                self.settings.close_to_tray = close_to_tray;
+                                self.dirty = true;
+                            }
+                            let mut autostart = self.settings.autostart;
+                            if toggle_row(
+                                ui,
+                                "Запускать вместе с Windows",
+                                "Автозапуск для текущего пользователя",
+                                &mut autostart,
+                            ) {
+                                if crate::config::set_autostart(autostart) {
+                                    self.settings.autostart = autostart;
+                                    self.dirty = true;
+                                } else {
+                                    ui.label(
+                                        egui::RichText::new("Не удалось изменить автозапуск")
+                                            .font(body_font(12.0))
+                                            .color(DANGER),
+                                    );
+                                }
+                            }
+                        });
+                        ui.add_space(10.0);
+
+                        card_frame().show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(
+                                egui::RichText::new("ВОСПРОИЗВЕДЕНИЕ")
+                                    .font(body_font(10.5))
+                                    .color(ACCENT_LIGHT),
+                            );
+                            ui.add_space(2.0);
+                            let mut hardware = self.settings.hardware_decoding;
+                            if toggle_row(
+                                ui,
+                                "Аппаратное декодирование (D3D11VA)",
+                                "Если кодек недоступен, используется CPU",
+                                &mut hardware,
+                            ) {
+                                self.settings.hardware_decoding = hardware;
+                                self.player.set_hardware_decoding(hardware);
+                                self.dirty = true;
+                            }
+                            let mut start_fullscreen = self.settings.start_fullscreen;
+                            if toggle_row(
+                                ui,
+                                "Запускать сразу в полноэкранном режиме",
+                                "Только видео; панель появляется при движении мыши",
+                                &mut start_fullscreen,
+                            ) {
+                                self.settings.start_fullscreen = start_fullscreen;
+                                self.dirty = true;
+                            }
+                            ui.add_space(6.0);
+                            ui.label(
+                                egui::RichText::new("Монитор для полноэкранного режима")
+                                    .font(body_font(12.5))
+                                    .color(TEXT_DIM),
+                            );
+                            let mut selected_monitor = self.settings.fullscreen_monitor.clone();
+                            let monitors = self.monitors.clone();
+                            let current_label = selected_monitor
+                                .as_ref()
+                                .and_then(|device| {
+                                    monitors.iter().find(|monitor| &monitor.device == device)
+                                })
+                                .map(|monitor| monitor.label())
+                                .unwrap_or_else(|| "Системный (по умолчанию)".to_string());
+                            egui::ComboBox::from_id_salt("fullscreen_monitor")
+                                .width(ui.available_width())
+                                .selected_text(current_label)
+                                .show_ui(ui, |ui| {
+                                    ui.selectable_value(
+                                        &mut selected_monitor,
+                                        None,
+                                        "Системный (по умолчанию)",
+                                    );
+                                    for monitor in &monitors {
+                                        ui.selectable_value(
+                                            &mut selected_monitor,
+                                            Some(monitor.device.clone()),
+                                            monitor.label(),
+                                        );
+                                    }
+                                });
+                            if selected_monitor != self.settings.fullscreen_monitor {
+                                self.settings.fullscreen_monitor = selected_monitor;
+                                self.dirty = true;
+                                if self.fullscreen {
+                                    self.exit_fullscreen(ctx);
+                                    self.reenter_fullscreen = true;
+                                }
+                            }
+                        });
+                        ui.add_space(10.0);
+
+                        card_frame().show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(
+                                egui::RichText::new("ИНТЕГРАЦИЯ С WINDOWS")
+                                    .font(body_font(10.5))
+                                    .color(ACCENT_LIGHT),
+                            );
+                            ui.add_space(4.0);
+                            ui.label(
+                                egui::RichText::new(
+                                    "Связать видеофайлы с плеером (пункт «Открыть с помощью»)",
+                                )
+                                .font(body_font(12.5))
+                                .color(TEXT_DIM),
+                            );
+                            ui.add_space(4.0);
+                            ui.horizontal(|ui| {
+                                if primary_button(ui, "Зарегистрировать", None).clicked()
+                                {
+                                    match crate::platform::associations::register() {
+                                        Ok(()) => log::info!("file associations registered"),
+                                        Err(err) => log::error!("file associations: {err}"),
+                                    }
+                                }
+                                if secondary_button(ui, "Удалить связи", None).clicked()
+                                {
+                                    match crate::platform::associations::unregister() {
+                                        Ok(()) => log::info!("file associations removed"),
+                                        Err(err) => log::error!("file associations: {err}"),
+                                    }
+                                }
+                            });
+                        });
+                        ui.add_space(10.0);
+
+                        card_frame().show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(
+                                egui::RichText::new("О ПРОГРАММЕ")
+                                    .font(body_font(10.5))
+                                    .color(ACCENT_LIGHT),
+                            );
+                            ui.add_space(4.0);
+                            ui.label(
+                                egui::RichText::new(&self.ffmpeg_info)
+                                    .font(mono_font(11.0))
+                                    .color(TEXT_DIM),
+                            );
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "Настройки: {}",
+                                    crate::config::config_path().display()
+                                ))
+                                .font(body_font(10.5))
+                                .color(TEXT_FAINT),
+                            );
+                        });
+                    });
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    if secondary_button(ui, "Справка", None).clicked() {
+                        self.show_settings = false;
+                        self.show_help = true;
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if primary_button(ui, "Готово", None).clicked() {
+                            close = true;
+                        }
+                    });
+                });
             });
-        if !open {
+        if modal.backdrop_response.clicked() {
+            close = true;
+        }
+        if close {
             self.show_settings = false;
         }
     }
@@ -845,7 +945,9 @@ impl PlayerApp {
                 actions.toggle_fullscreen = true;
             }
             if input.key_pressed(egui::Key::Escape) {
-                if self.show_help {
+                if self.show_settings {
+                    actions.close_settings = true;
+                } else if self.show_help {
                     actions.close_help = true;
                 } else if self.fullscreen {
                     actions.exit_fullscreen = true;
@@ -940,6 +1042,9 @@ impl PlayerApp {
         if actions.close_help {
             self.show_help = false;
         }
+        if actions.close_settings {
+            self.show_settings = false;
+        }
         if actions.toggle_fullscreen {
             self.toggle_fullscreen(ctx);
         }
@@ -1003,183 +1108,234 @@ impl PlayerApp {
         if !self.show_help {
             return;
         }
-        let mut open = true;
-        egui::Window::new("Справка — fs_play")
-            .open(&mut open)
-            .resizable(true)
-            .default_width(720.0)
-            .default_height(640.0)
+        let mut close = false;
+        let modal = egui::Modal::new(egui::Id::unique("help_modal"))
+            .backdrop_color(egui::Color32::from_black_alpha(150))
+            .frame(modal_frame())
             .show(ctx, |ui| {
+                ui.set_width(700.0);
+                ui.horizontal(|ui| {
+                    ui.add(egui::Image::new((
+                        self.icons.help.id(),
+                        egui::vec2(22.0, 22.0),
+                    )));
+                    ui.label(
+                        egui::RichText::new("Справка — fs_play")
+                            .font(heading_font(22.0))
+                            .color(TEXT),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if secondary_button(ui, "Закрыть", None).clicked() {
+                            close = true;
+                        }
+                    });
+                });
+                ui.label(
+                    egui::RichText::new(format!(
+                        "Версия {} · {}",
+                        env!("CARGO_PKG_VERSION"),
+                        self.ffmpeg_info
+                    ))
+                    .font(body_font(11.5))
+                    .color(TEXT_FAINT),
+                );
+                ui.add_space(8.0);
                 egui::ScrollArea::vertical()
+                    .max_height(560.0)
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        ui.set_max_width(690.0);
-                        ui.heading(
-                            egui::RichText::new("fs_play")
-                                .size(24.0)
-                                .strong(),
-                        );
-                        ui.label(format!(
-                            "Версия {} · {}",
-                            env!("CARGO_PKG_VERSION"),
-                            self.ffmpeg_info
-                        ));
-                        ui.label(
-                            "Видеоплеер для Windows 10/11 на Rust с полной поддержкой FFmpeg: \
-                             видео и звук, аппаратное декодирование, плейлист, повтор, трей.",
-                        );
+                        ui.set_max_width(680.0);
+                        help_card(ui, "О плеере", |ui| {
+                            help_line(
+                                ui,
+                                "fs_play — видеоплеер для Windows 10/11 на Rust с полной поддержкой FFmpeg: видео и звук, аппаратное декодирование, плейлист, повтор, трей.",
+                            );
+                        });
 
-                        help_section(ui, "Воспроизведение");
-                        help_line(
-                            ui,
-                            "Контейнеры: MP4, MKV, AVI, MOV, WebM, WMV, FLV, TS/M2TS, OGV и всё, что открывает FFmpeg 9.1.",
-                        );
-                        help_line(
-                            ui,
-                            "Видео: H.264, HEVC (включая 10-бит), VP9, AV1, MPEG-2, VP8 и другие кодеки FFmpeg.",
-                        );
-                        help_line(
-                            ui,
-                            "Звук: AAC, MP3, AC3, FLAC, Opus, Vorbis, WAV. Аудиофайлы играются без видео (экран «АУДИО»).",
-                        );
-                        help_line(
-                            ui,
-                            "Аппаратное декодирование D3D11VA включается автоматически. Если драйвер не поддерживает профиль, плеер переходит на декодирование средствами CPU (видно в строке состояния).",
-                        );
-                        help_line(
-                            ui,
-                            "Видео синхронизируется по звуку; при отсутствии звуковой дорожки используются монотонные часы.",
-                        );
+                        help_card(ui, "Воспроизведение", |ui| {
+                            help_line(
+                                ui,
+                                "Контейнеры: MP4, MKV, AVI, MOV, WebM, WMV, FLV, TS/M2TS, OGV и всё, что открывает FFmpeg 9.1.",
+                            );
+                            help_line(
+                                ui,
+                                "Видео: H.264, HEVC (включая 10-бит), VP9, AV1, MPEG-2, VP8 и другие кодеки FFmpeg.",
+                            );
+                            help_line(
+                                ui,
+                                "Звук: AAC, MP3, AC3, FLAC, Opus, Vorbis, WAV. Аудиофайлы воспроизводятся без видео (экран «АУДИО»).",
+                            );
+                            help_line(
+                                ui,
+                                "Аппаратное декодирование D3D11VA включается автоматически. Если драйвер не поддерживает профиль, плеер переходит на декодирование средствами CPU (видно в строке состояния).",
+                            );
+                            help_line(
+                                ui,
+                                "Видео синхронизируется по звуку; при отсутствии звуковой дорожки используются монотонные часы.",
+                            );
+                        });
 
-                        help_section(ui, "Горячие клавиши");
-                        help_key(ui, "Пробел / щелчок по видео", "пуск / пауза");
-                        help_key(ui, "← / →", "перемотка −5 / +5 секунд");
-                        help_key(ui, "Shift + ← / →", "перемотка −30 / +30 секунд");
-                        help_key(ui, "↑ / ↓", "громкость");
-                        help_key(ui, "M", "выключить / включить звук");
-                        help_key(ui, "N или PageDown", "следующий файл");
-                        help_key(ui, "P или PageUp", "предыдущий файл / в начало");
-                        help_key(ui, "R", "режим повтора");
-                        help_key(ui, "L", "плейлист");
-                        help_key(ui, "F, F11, Alt+Enter", "полноэкранный режим");
-                        help_key(ui, "Esc", "выйти из полноэкранного режима / закрыть справку");
-                        help_key(ui, "Ctrl+O", "открыть файл");
-                        help_key(ui, "F2 или Ctrl+,", "настройки");
-                        help_key(ui, "F1", "эта справка");
+                        help_card(ui, "Горячие клавиши", |ui| {
+                            help_key(ui, "Пробел / щелчок по видео", "пуск / пауза");
+                            help_key(ui, "← / →", "перемотка −5 / +5 секунд");
+                            help_key(ui, "Shift + ← / →", "перемотка −30 / +30 секунд");
+                            help_key(ui, "↑ / ↓", "громкость");
+                            help_key(ui, "M", "выключить / включить звук");
+                            help_key(ui, "N или PageDown", "следующий файл");
+                            help_key(ui, "P или PageUp", "предыдущий файл / в начало");
+                            help_key(ui, "R", "режим повтора");
+                            help_key(ui, "L", "плейлист");
+                            help_key(ui, "F, F11, Alt+Enter", "полноэкранный режим");
+                            help_key(ui, "Esc", "выйти из полноэкранного режима / закрыть окно");
+                            help_key(ui, "Ctrl+O", "открыть файл");
+                            help_key(ui, "F2 или Ctrl+,", "настройки");
+                            help_key(ui, "F1", "эта справка");
+                        });
 
-                        help_section(ui, "Полный экран и монитор");
-                        help_line(
-                            ui,
-                            "По умолчанию плеер запускается сразу в полноэкранном режиме — это можно отключить в настройках.",
-                        );
-                        help_line(
-                            ui,
-                            "В полноэкранном режиме отображается только видео: панель, плейлист и курсор скрыты. Они появляются при движении мыши или нажатии клавиш и снова исчезают.",
-                        );
-                        help_line(
-                            ui,
-                            "В настройках можно выбрать монитор для полноэкранного режима. Значение «Системный (по умолчанию)» использует монитор, на котором находится окно; новый монитор применяется сразу, даже в полноэкранном режиме.",
-                        );
+                        help_card(ui, "Полный экран и монитор", |ui| {
+                            help_line(
+                                ui,
+                                "По умолчанию плеер запускается сразу в полноэкранном режиме — это можно отключить в настройках.",
+                            );
+                            help_line(
+                                ui,
+                                "В полноэкранном режиме отображается только видео: панель, плейлист и курсор скрыты. Они появляются при движении мыши или нажатии клавиш и снова исчезают.",
+                            );
+                            help_line(
+                                ui,
+                                "В настройках можно выбрать монитор для полноэкранного режима. Значение «Системный (по умолчанию)» использует монитор, на котором находится окно; новый монитор применяется сразу, даже в полноэкранном режиме.",
+                            );
+                        });
 
-                        help_section(ui, "Плейлист и повтор");
-                        help_line(
-                            ui,
-                            "Открыть файл — Ctrl+O или кнопка «Файл…»; открыть папку — «Папка…». Файлы и папки можно перетащить в окно.",
-                        );
-                        help_line(
-                            ui,
-                            "Повтор: выкл / всё / один. По умолчанию включён повтор одного файла.",
-                        );
-                        help_line(
-                            ui,
-                            "Кнопка «Плейлист» (L) показывает очередь; в ней же включается перемешивание.",
-                        );
-                        help_line(
-                            ui,
-                            "При повторе «всё» по окончании файла открывается следующий; «один» — файл начинается заново.",
-                        );
+                        help_card(ui, "Плейлист и повтор", |ui| {
+                            help_line(
+                                ui,
+                                "Открыть файл — Ctrl+O или кнопка с иконкой файла; открыть папку — кнопка с иконкой папки. Файлы и папки можно перетащить в окно.",
+                            );
+                            help_line(
+                                ui,
+                                "Повтор: выкл / всё / один. По умолчанию включён повтор одного файла.",
+                            );
+                            help_line(
+                                ui,
+                                "Кнопка с иконкой списка (L) показывает очередь; рядом включается перемешивание.",
+                            );
+                            help_line(
+                                ui,
+                                "При повторе «всё» по окончании файла открывается следующий; «один» — файл начинается заново.",
+                            );
+                        });
 
-                        help_section(ui, "Трей и закрытие");
-                        help_line(
-                            ui,
-                            "Закрытие окна сворачивает плеер в трей. Щелчок по значку показывает или скрывает окно.",
-                        );
-                        help_line(
-                            ui,
-                            "Меню в трее: показать/скрыть, пауза, следующий файл, повтор, справка, выход.",
-                        );
-                        help_line(
-                            ui,
-                            "Работает только одна копия плеера. Повторный запуск передаёт файл уже открытому плееру или показывает его окно и завершается.",
-                        );
+                        help_card(ui, "Трей и закрытие", |ui| {
+                            help_line(
+                                ui,
+                                "Закрытие окна сворачивает плеер в трей. Щелчок по значку показывает или скрывает окно.",
+                            );
+                            help_line(
+                                ui,
+                                "Меню в трее: показать/скрыть, пауза, следующий файл, повтор, справка, выход.",
+                            );
+                            help_line(
+                                ui,
+                                "Работает только одна копия плеера. Повторный запуск передаёт файл уже открытому плееру или показывает его окно и завершается.",
+                            );
+                        });
 
-                        help_section(ui, "Настройки (F2)");
-                        help_line(ui, "Закрывать окно в трей — сворачивание вместо выхода.");
-                        help_line(ui, "Запускать вместе с Windows — автозапуск для текущего пользователя.");
-                        help_line(ui, "Аппаратное декодирование (D3D11VA) — можно отключить при проблемах с драйвером.");
-                        help_line(ui, "Запускать сразу в полноэкранном режиме — включено по умолчанию.");
-                        help_line(ui, "Монитор для полного экрана — выбор конкретного монитора.");
-                        help_line(ui, "Ассоциации видеофайлов — добавляет плеер в «Открыть с помощью».");
+                        help_card(ui, "Настройки (F2)", |ui| {
+                            help_line(ui, "Закрывать окно в трей — сворачивание вместо выхода.");
+                            help_line(
+                                ui,
+                                "Запускать вместе с Windows — автозапуск для текущего пользователя.",
+                            );
+                            help_line(
+                                ui,
+                                "Аппаратное декодирование (D3D11VA) — можно отключить при проблемах с драйвером.",
+                            );
+                            help_line(
+                                ui,
+                                "Запускать сразу в полноэкранном режиме — включено по умолчанию.",
+                            );
+                            help_line(
+                                ui,
+                                "Монитор для полноэкранного режима — выбор конкретного монитора.",
+                            );
+                            help_line(
+                                ui,
+                                "Ассоциации видеофайлов — добавляет плеер в «Открыть с помощью».",
+                            );
+                        });
 
-                        help_section(ui, "Командная строка");
-                        help_line(ui, "fs_play.exe \"D:\\video.mkv\" — открыть файл.");
-                        help_line(ui, "--register / --unregister — добавить или удалить ассоциации.");
-                        help_line(ui, "--autostart / --no-autostart — включить или выключить автозапуск.");
+                        help_card(ui, "Командная строка", |ui| {
+                            help_line(ui, "fs_play.exe \"D:\\video.mkv\" — открыть файл.");
+                            help_line(
+                                ui,
+                                "--register / --unregister — добавить или удалить ассоциации.",
+                            );
+                            help_line(
+                                ui,
+                                "--autostart / --no-autostart — включить или выключить автозапуск.",
+                            );
+                        });
 
-                        help_section(ui, "Где лежат настройки");
-                        ui.label(
-                            egui::RichText::new(crate::config::config_path().display().to_string())
-                                .monospace()
-                                .size(12.5),
-                        );
-                        help_line(
-                            ui,
-                            "Настройки сохраняются автоматически; размер окна запоминается в оконном режиме.",
-                        );
+                        help_card(ui, "Где лежат настройки", |ui| {
+                            ui.label(
+                                egui::RichText::new(crate::config::config_path().display().to_string())
+                                    .font(mono_font(12.0))
+                                    .color(ACCENT_LIGHT),
+                            );
+                            help_line(
+                                ui,
+                                "Настройки сохраняются автоматически; размер окна запоминается в оконном режиме.",
+                            );
+                        });
 
-                        help_section(ui, "Лицензии");
-                        help_line(
-                            ui,
-                            "Код плеера распространяется по лицензии MIT.",
-                        );
-                        help_line(
-                            ui,
-                            "FFmpeg подключается динамически как внешние библиотеки под лицензией LGPL 2.1+; текст лицензии — LICENSE-FFmpeg.txt рядом с исполняемым файлом fs_play.exe.",
-                        );
+                        help_card(ui, "Лицензии", |ui| {
+                            help_line(ui, "Код плеера распространяется по лицензии MIT.");
+                            help_line(
+                                ui,
+                                "FFmpeg подключается динамически как внешние библиотеки под лицензией LGPL 2.1+; текст лицензии — LICENSE-FFmpeg.txt рядом с исполняемым файлом fs_play.exe.",
+                            );
+                        });
 
-                        help_section(ui, "Если что-то не работает");
-                        help_line(
-                            ui,
-                            "SmartScreen: исполняемый файл не подписан — «Подробнее» → «Выполнить в любом случае».",
-                        );
-                        help_line(
-                            ui,
-                            "Windows 11 не позволяет автоматически назначить приложение по умолчанию — используйте пункт «Открыть с помощью».",
-                        );
-                        help_line(
-                            ui,
-                            "Видео 4K воспроизводится с рывками: проверьте, что в строке состояния указан D3D11VA, и обновите драйвер видеокарты.",
-                        );
-                        help_line(
-                            ui,
-                            "Нет звука: проверьте громкость системы и устройства вывода; в строке состояния отображается аудиокодек.",
-                        );
-
-                        ui.add_space(10.0);
-                        if ui.button("Закрыть").clicked() {
-                            self.show_help = false;
-                        }
-                        ui.add_space(6.0);
-                        ui.label(
-                            egui::RichText::new(
-                                "Полная справка также устанавливается вместе с плеером (HELP.html).",
-                            )
-                            .size(11.0)
-                            .color(TEXT_DIM),
-                        );
+                        help_card(ui, "Если что-то не работает", |ui| {
+                            help_line(
+                                ui,
+                                "SmartScreen: исполняемый файл не подписан — «Подробнее» → «Выполнить в любом случае».",
+                            );
+                            help_line(
+                                ui,
+                                "Windows 11 не позволяет автоматически назначить приложение по умолчанию — используйте пункт «Открыть с помощью».",
+                            );
+                            help_line(
+                                ui,
+                                "Видео 4K воспроизводится с рывками: проверьте, что в строке состояния указан D3D11VA, и обновите драйвер видеокарты.",
+                            );
+                            help_line(
+                                ui,
+                                "Нет звука: проверьте громкость системы и устройства вывода; в строке состояния отображается аудиокодек.",
+                            );
+                        });
                     });
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(
+                            "Полная справка также устанавливается вместе с плеером (HELP.html).",
+                        )
+                        .font(body_font(11.0))
+                        .color(TEXT_FAINT),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if primary_button(ui, "Понятно", None).clicked() {
+                            close = true;
+                        }
+                    });
+                });
             });
-        if !open {
+        if modal.backdrop_response.clicked() {
+            close = true;
+        }
+        if close {
             self.show_help = false;
         }
     }
@@ -1215,12 +1371,21 @@ impl PlayerApp {
             false
         };
         if !painted {
+            let mut action = WelcomeAction::None;
+            let icons = &self.icons;
             ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
                 match &snap.info {
-                    Some(info) if info.width == 0 => audio_screen(ui, info, snap),
-                    _ => welcome_screen(ui, &self.ffmpeg_info, snap),
+                    Some(info) if info.width == 0 => audio_screen(ui, info, snap, icons),
+                    _ => {
+                        action = welcome_screen(ui, &self.ffmpeg_info, snap, icons);
+                    }
                 }
             });
+            match action {
+                WelcomeAction::OpenFile => self.open_file_dialog(),
+                WelcomeAction::OpenFolder => self.open_folder_dialog(),
+                WelcomeAction::None => {}
+            }
         }
 
         if response.double_clicked() {
@@ -1234,19 +1399,46 @@ impl PlayerApp {
 
         if snap.ended && snap.info.is_some() && self.repeat == RepeatMode::Off {
             let center = rect.center();
+            painter.rect_filled(rect, 0.0, Color32::from_black_alpha(155));
+            let card = egui::Rect::from_center_size(center, egui::vec2(390.0, 200.0));
+            painter.rect_filled(card, egui::CornerRadius::same(18), SURFACE);
+            painter.rect_stroke(
+                card,
+                egui::CornerRadius::same(18),
+                egui::Stroke::new(1.0, BORDER),
+                egui::StrokeKind::Inside,
+            );
             painter.text(
-                center,
+                center + egui::vec2(0.0, -40.0),
                 egui::Align2::CENTER_CENTER,
                 "Конец",
-                egui::FontId::proportional(42.0),
-                egui::Color32::from_rgb(230, 233, 240),
+                heading_font(28.0),
+                TEXT,
             );
+            if let Some(info) = &snap.info {
+                let shown = ellipsize(ui, &info.title, body_font(12.5), 310.0);
+                painter.text(
+                    center + egui::vec2(0.0, -4.0),
+                    egui::Align2::CENTER_CENTER,
+                    shown,
+                    body_font(12.5),
+                    TEXT_DIM,
+                );
+            }
             let button_rect = egui::Rect::from_center_size(
-                center + egui::vec2(0.0, 52.0),
-                egui::vec2(220.0, 40.0),
+                center + egui::vec2(0.0, 48.0),
+                egui::vec2(210.0, 40.0),
             );
             if ui
-                .put(button_rect, egui::Button::new("Смотреть снова"))
+                .put(
+                    button_rect,
+                    egui::Button::image_and_text(
+                        egui::Image::new((self.icons.replay.id(), egui::vec2(16.0, 16.0))),
+                        "Смотреть снова",
+                    )
+                    .fill(ACCENT)
+                    .stroke(egui::Stroke::new(1.0, ACCENT_LIGHT)),
+                )
                 .clicked()
             {
                 self.player.seek(0.0);
@@ -1256,174 +1448,304 @@ impl PlayerApp {
     }
 
     fn controls(&mut self, ui: &mut egui::Ui, snap: &Snapshot) {
-        ui.horizontal(|ui| {
-            let play_label = if snap.paused {
-                "Пуск"
-            } else {
-                "Пауза"
-            };
-            if ui.button(play_label).clicked() {
-                self.player.toggle_pause();
-            }
-            if ui.button("Файл…").clicked() {
-                self.open_file_dialog();
-            }
-            if ui.button("Папка…").clicked() {
-                self.open_folder_dialog();
-            }
-
-            let duration = snap.duration_ms as f64 / 1000.0;
-            let position = self.seek_drag.unwrap_or(snap.position_ms as f64 / 1000.0);
-            ui.label(
-                egui::RichText::new(format!(
-                    "{} / {}",
-                    format_time(position),
-                    format_time(duration)
-                ))
-                .monospace()
-                .size(13.0),
-            );
-
-            let repeat = self.repeat;
-            if ui.button(repeat.label()).clicked() {
-                self.repeat = repeat.next();
-                self.dirty = true;
-                if let Some(tray) = &self.tray {
-                    tray.set_repeat(self.repeat.as_str());
-                }
-            }
-
-            if ui
-                .selectable_label(self.show_playlist, "Плейлист")
-                .clicked()
-            {
-                self.show_playlist = !self.show_playlist;
-                self.settings.show_playlist = self.show_playlist;
-                self.dirty = true;
-            }
-
-            if ui.button("Настройки").clicked() {
-                self.show_settings = true;
-            }
-            if ui.button("?").on_hover_text("Справка (F1)").clicked() {
-                self.show_help = true;
-            }
-
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let fs_label = if self.fullscreen {
-                    "Свернуть"
-                } else {
-                    "Полный экран"
-                };
-                if ui.button(fs_label).clicked() {
-                    self.toggle_fullscreen(ui.ctx());
-                }
-
-                let mute_label = if self.muted { "🔇" } else { "🔊" };
-                if ui.button(mute_label).clicked() {
-                    self.toggle_mute();
-                }
-                let mut volume = self.volume;
-                ui.spacing_mut().slider_width = 110.0;
-                if ui
-                    .add(
-                        egui::Slider::new(&mut volume, 0.0..=1.0)
-                            .show_value(false)
-                            .step_by(0.01),
-                    )
-                    .changed()
-                {
-                    self.volume = volume;
-                    if self.volume > 0.0 {
-                        self.muted = false;
-                    }
-                    self.apply_volume();
-                }
-
-                if let Some(info) = &snap.info {
-                    let details = if info.width == 0 {
-                        format!("аудио · {}", info.codec)
-                    } else {
-                        let decoder = if snap.hardware { "D3D11VA" } else { "CPU" };
-                        format!(
-                            "{}×{} · {} · {:.0} fps · {decoder}",
-                            info.width, info.height, info.codec, info.fps
-                        )
-                    };
-                    ui.label(egui::RichText::new(details).size(12.0).color(TEXT_DIM));
-                }
-            });
-        });
-
-        ui.horizontal(|ui| {
+        glass_frame().show(ui, |ui| {
             let duration = (snap.duration_ms as f64 / 1000.0).max(0.0);
-            let mut value = self.seek_drag.unwrap_or(snap.position_ms as f64 / 1000.0);
-            ui.spacing_mut().slider_width = (ui.available_width() - 8.0).max(120.0);
-            let response = ui.add_enabled(
-                duration > 0.0,
-                egui::Slider::new(&mut value, 0.0..=duration).show_value(false),
-            );
-            if response.drag_started() || response.dragged() {
-                self.seek_drag = Some(value);
+            let position = self.seek_drag.unwrap_or(snap.position_ms as f64 / 1000.0);
+            let (response, new_value) = seek_bar(ui, position, duration);
+            if let Some(value) = new_value {
+                if response.dragged() || response.drag_started() {
+                    self.seek_drag = Some(value);
+                } else if response.clicked() {
+                    self.player.seek(value);
+                    self.seek_drag = None;
+                }
             }
-            if response.drag_stopped() || response.clicked() {
+            if response.drag_stopped()
+                && let Some(value) = self.seek_drag.take()
+            {
                 self.player.seek(value);
-                self.seek_drag = None;
+            }
+
+            ui.add_space(2.0);
+            ui.horizontal(|ui| {
+                let (play_icon, play_tip) = if snap.paused {
+                    (&self.icons.play, "Пуск (Пробел)")
+                } else {
+                    (&self.icons.pause, "Пауза (Пробел)")
+                };
+                if primary_icon_button(ui, play_icon, play_tip).clicked() {
+                    self.player.toggle_pause();
+                }
+                if icon_button(
+                    ui,
+                    &self.icons.previous,
+                    "Предыдущий файл / в начало (P)",
+                    false,
+                )
+                .clicked()
+                {
+                    if snap.position_ms > 3000 {
+                        self.player.seek(0.0);
+                    } else {
+                        self.advance_playlist(-1, true);
+                    }
+                }
+                if icon_button(ui, &self.icons.next, "Следующий файл (N)", false).clicked()
+                {
+                    self.next_track(true);
+                }
+
+                ui.add_space(2.0);
+                ui.separator();
+                ui.add_space(2.0);
+                if icon_button(ui, &self.icons.open_file, "Открыть файл (Ctrl+O)", false).clicked()
+                {
+                    self.open_file_dialog();
+                }
+                if icon_button(ui, &self.icons.open_folder, "Открыть папку", false).clicked()
+                {
+                    self.open_folder_dialog();
+                }
+
+                ui.add_space(2.0);
+                ui.separator();
+                ui.add_space(2.0);
+                let repeat = self.repeat;
+                let repeat_icon = match repeat {
+                    RepeatMode::Off => &self.icons.repeat_off,
+                    RepeatMode::All => &self.icons.repeat_all,
+                    RepeatMode::One => &self.icons.repeat_one,
+                };
+                if icon_button(
+                    ui,
+                    repeat_icon,
+                    &format!("{} (R)", repeat.label()),
+                    repeat != RepeatMode::Off,
+                )
+                .clicked()
+                {
+                    self.repeat = repeat.next();
+                    self.dirty = true;
+                    if let Some(tray) = &self.tray {
+                        tray.set_repeat(self.repeat.as_str());
+                    }
+                }
+                let shuffle_tip = if self.shuffle {
+                    "Перемешивание: включено"
+                } else {
+                    "Перемешивание: выключено"
+                };
+                if icon_button(ui, &self.icons.shuffle, shuffle_tip, self.shuffle).clicked() {
+                    self.shuffle = !self.shuffle;
+                    self.dirty = true;
+                }
+                if icon_button(ui, &self.icons.playlist, "Плейлист (L)", self.show_playlist)
+                    .clicked()
+                {
+                    self.show_playlist = !self.show_playlist;
+                    self.settings.show_playlist = self.show_playlist;
+                    self.dirty = true;
+                }
+                if icon_button(
+                    ui,
+                    &self.icons.settings,
+                    "Настройки (F2)",
+                    self.show_settings,
+                )
+                .clicked()
+                {
+                    self.monitors = window::list_monitors();
+                    self.show_settings = true;
+                }
+                if icon_button(ui, &self.icons.help, "Справка (F1)", self.show_help).clicked()
+                {
+                    self.show_help = true;
+                }
+
+                ui.add_space(4.0);
+                ui.label(
+                    egui::RichText::new(format!(
+                        "{} / {}",
+                        format_time(position),
+                        format_time(duration)
+                    ))
+                    .font(mono_font(12.0))
+                    .color(TEXT_DIM),
+                );
+
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let (fs_icon, fs_tip) = if self.fullscreen {
+                        (
+                            &self.icons.exit_fullscreen,
+                            "Выйти из полноэкранного режима (Esc)",
+                        )
+                    } else {
+                        (&self.icons.fullscreen, "Полноэкранный режим (F11)")
+                    };
+                    if icon_button(ui, fs_icon, fs_tip, self.fullscreen).clicked() {
+                        self.toggle_fullscreen(ui.ctx());
+                    }
+
+                    let mut volume = self.volume;
+                    if volume_slider(ui, &mut volume, 92.0) {
+                        self.volume = volume;
+                        if self.volume > 0.0 {
+                            self.muted = false;
+                        }
+                        self.apply_volume();
+                        self.dirty = true;
+                    }
+
+                    let (mute_icon, mute_tip) = if self.muted {
+                        (&self.icons.mute, "Включить звук (M)")
+                    } else {
+                        (&self.icons.volume, "Выключить звук (M)")
+                    };
+                    if icon_button(ui, mute_icon, mute_tip, self.muted).clicked() {
+                        self.toggle_mute();
+                    }
+
+                    if let Some(info) = &snap.info {
+                        if info.width > 0 {
+                            let decoder = if snap.hardware { "D3D11VA" } else { "CPU" };
+                            let color = if snap.hardware {
+                                SUCCESS
+                            } else {
+                                Color32::from_rgb(240, 180, 90)
+                            };
+                            let _ = badge(ui, decoder, color);
+                            let details = format!(
+                                "{}×{} · {} · {:.0} fps",
+                                info.width, info.height, info.codec, info.fps
+                            );
+                            ui.label(
+                                egui::RichText::new(details)
+                                    .font(body_font(11.5))
+                                    .color(TEXT_FAINT),
+                            );
+                        } else {
+                            ui.label(
+                                egui::RichText::new(format!("аудио · {}", info.codec))
+                                    .font(body_font(11.5))
+                                    .color(TEXT_FAINT),
+                            );
+                        }
+                    }
+                });
+            });
+
+            if let Some(error) = &snap.error {
+                ui.add_space(4.0);
+                ui.label(
+                    egui::RichText::new(error)
+                        .font(body_font(12.5))
+                        .color(DANGER),
+                );
             }
         });
-
-        if let Some(error) = &snap.error {
-            ui.label(
-                egui::RichText::new(error)
-                    .size(13.0)
-                    .color(egui::Color32::from_rgb(235, 110, 110)),
-            );
-        }
     }
 
     fn playlist_panel(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.strong("Плейлист");
-            if self.shuffle {
-                if ui.button("Перемешать: вкл").clicked() {
-                    self.shuffle = false;
+            ui.label(
+                egui::RichText::new("Плейлист")
+                    .font(heading_font(17.0))
+                    .color(TEXT),
+            );
+            let count = self.playlist.len().to_string();
+            let _ = badge(ui, &count, ACCENT_LIGHT);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if chip_button(ui, "Перемешать", Some(&self.icons.shuffle), self.shuffle).clicked()
+                {
+                    self.shuffle = !self.shuffle;
                     self.dirty = true;
                 }
-            } else if ui.button("Перемешать: выкл").clicked() {
-                self.shuffle = true;
-                self.dirty = true;
-            }
+            });
         });
+        ui.add_space(6.0);
         ui.separator();
+        ui.add_space(4.0);
         let mut play: Option<usize> = None;
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
+                if self.playlist.is_empty() {
+                    ui.add_space(26.0);
+                    ui.vertical_centered(|ui| {
+                        ui.label(
+                            egui::RichText::new("Список пуст")
+                                .font(heading_font(15.0))
+                                .color(TEXT_DIM),
+                        );
+                        ui.add_space(4.0);
+                        ui.label(
+                            egui::RichText::new(
+                                "Откройте файл или папку либо перетащите их в окно.",
+                            )
+                            .font(body_font(12.0))
+                            .color(TEXT_FAINT),
+                        );
+                    });
+                }
                 for (index, path) in self.playlist.iter().enumerate() {
                     let name = path
                         .file_name()
                         .map(|n| n.to_string_lossy().into_owned())
                         .unwrap_or_else(|| path.display().to_string());
                     let is_current = index == self.current;
-                    let label = egui::RichText::new(format!("{}. {}", index + 1, name))
-                        .size(13.0)
-                        .color(if is_current {
-                            egui::Color32::from_rgb(120, 190, 255)
-                        } else {
-                            TEXT_DIM
-                        });
-                    let response = ui.selectable_label(is_current, label);
+                    let (rect, response) = ui.allocate_exact_size(
+                        egui::vec2(ui.available_width(), 38.0),
+                        egui::Sense::click(),
+                    );
+                    let response = response.on_hover_text(path.display().to_string());
+                    if ui.is_rect_visible(rect) {
+                        if is_current {
+                            ui.painter().rect_filled(
+                                rect,
+                                egui::CornerRadius::same(9),
+                                ACCENT_TINT,
+                            );
+                            ui.painter().rect_stroke(
+                                rect,
+                                egui::CornerRadius::same(9),
+                                egui::Stroke::new(1.0, ACCENT),
+                                egui::StrokeKind::Inside,
+                            );
+                        } else if response.hovered() {
+                            ui.painter()
+                                .rect_filled(rect, egui::CornerRadius::same(9), SURFACE_2);
+                        }
+                        let index_text = format!("{:02}", index + 1);
+                        ui.painter().text(
+                            egui::pos2(rect.left() + 11.0, rect.center().y),
+                            egui::Align2::LEFT_CENTER,
+                            index_text,
+                            mono_font(10.5),
+                            if is_current { ACCENT_LIGHT } else { TEXT_FAINT },
+                        );
+                        let name_x = rect.left() + 36.0;
+                        let max_w = (rect.right() - name_x - 18.0).max(24.0);
+                        let text_color = if is_current { ON_ACCENT } else { TEXT_DIM };
+                        let shown = ellipsize(ui, &name, body_font(13.0), max_w);
+                        ui.painter().text(
+                            egui::pos2(name_x, rect.center().y),
+                            egui::Align2::LEFT_CENTER,
+                            shown,
+                            body_font(13.0),
+                            text_color,
+                        );
+                        if is_current {
+                            ui.painter().circle_filled(
+                                egui::pos2(rect.right() - 14.0, rect.center().y),
+                                3.0,
+                                ACCENT_LIGHT,
+                            );
+                        }
+                    }
                     if response.clicked() {
                         play = Some(index);
                     }
-                    response.on_hover_text(path.display().to_string());
-                }
-                if self.playlist.is_empty() {
-                    ui.label(
-                        egui::RichText::new("Список пуст. Откройте файл или папку.")
-                            .size(12.0)
-                            .color(TEXT_DIM),
-                    );
+                    ui.add_space(2.0);
                 }
             });
         if let Some(index) = play {
@@ -1468,27 +1790,39 @@ impl eframe::App for PlayerApp {
         if self.show_playlist && !self.fullscreen {
             egui::Panel::right("playlist")
                 .resizable(true)
-                .default_size(260.0)
-                .frame(
+                .default_size(280.0)
+                .frame(egui::Frame::NONE.fill(BG).inner_margin(egui::Margin {
+                    left: 8,
+                    right: 10,
+                    top: 10,
+                    bottom: 8,
+                }))
+                .show(ui, |ui| {
                     egui::Frame::NONE
-                        .fill(egui::Color32::from_rgb(16, 17, 21))
-                        .inner_margin(egui::Margin::symmetric(10, 8)),
-                )
-                .show(ui, |ui| self.playlist_panel(ui));
+                        .fill(SURFACE)
+                        .stroke(egui::Stroke::new(1.0, BORDER))
+                        .corner_radius(egui::CornerRadius::same(16))
+                        .inner_margin(egui::Margin::same(12))
+                        .show(ui, |ui| {
+                            ui.set_min_height(ui.available_height());
+                            self.playlist_panel(ui);
+                        });
+                });
         }
 
         if self.controls_visible {
             egui::Panel::bottom("controls")
-                .frame(
-                    egui::Frame::NONE
-                        .fill(egui::Color32::from_rgb(17, 18, 23))
-                        .inner_margin(egui::Margin::symmetric(10, 8)),
-                )
+                .frame(egui::Frame::NONE.fill(BG).inner_margin(egui::Margin {
+                    left: 12,
+                    right: 12,
+                    top: 4,
+                    bottom: 10,
+                }))
                 .show(ui, |ui| self.controls(ui, &snap));
         }
 
         egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.fill(BG))
+            .frame(egui::Frame::NONE.fill(BG_DEEP))
             .show(ui, |ui| self.video_area(ui, &snap));
 
         self.settings_window(&ctx);
@@ -1556,97 +1890,246 @@ fn fit_video_rect(area: egui::Rect, size: [usize; 2]) -> egui::Rect {
     egui::Rect::from_center_size(area.center(), dims)
 }
 
-fn audio_screen(ui: &mut egui::Ui, info: &crate::playback::MediaInfo, snap: &Snapshot) {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WelcomeAction {
+    None,
+    OpenFile,
+    OpenFolder,
+}
+
+fn audio_screen(
+    ui: &mut egui::Ui,
+    info: &crate::playback::MediaInfo,
+    snap: &Snapshot,
+    icons: &UiIcons,
+) {
     ui.vertical_centered(|ui| {
-        ui.add_space(ui.available_height() * 0.26);
-        ui.label(
-            egui::RichText::new("АУДИО")
-                .size(18.0)
-                .color(TEXT_DIM)
-                .strong(),
-        );
-        ui.add_space(8.0);
-        ui.heading(
-            egui::RichText::new(&info.title)
-                .size(34.0)
-                .strong()
-                .color(egui::Color32::from_rgb(235, 238, 245)),
-        );
-        ui.add_space(10.0);
-        ui.label(
-            egui::RichText::new(format!(
-                "{} · {} / {}",
-                info.codec,
-                format_time(snap.position_ms as f64 / 1000.0),
-                format_time(snap.duration_ms as f64 / 1000.0)
-            ))
-            .monospace()
-            .size(13.0)
-            .color(TEXT_DIM),
-        );
-        ui.add_space(22.0);
-        ui.label(
-            egui::RichText::new("Пробел — пуск/пауза · ←/→ — ±5 с · F — полноэкранный режим")
-                .size(12.0)
-                .color(TEXT_DIM),
+        ui.add_space((ui.available_height() - 360.0).max(16.0) * 0.42);
+        let card_width = 520.0f32.min(ui.available_width() - 32.0);
+        ui.allocate_ui_with_layout(
+            egui::vec2(card_width, 0.0),
+            egui::Layout::top_down(egui::Align::Center),
+            |ui| {
+                card_frame()
+                    .inner_margin(egui::Margin::symmetric(30, 28))
+                    .show(ui, |ui| {
+                        ui.set_width(card_width - 60.0);
+                        ui.vertical_centered(|ui| {
+                            let (art_rect, _) = ui
+                                .allocate_exact_size(egui::vec2(92.0, 92.0), egui::Sense::hover());
+                            let center = art_rect.center();
+                            ui.painter().circle_filled(
+                                center,
+                                46.0,
+                                Color32::from_rgba_unmultiplied(74, 222, 128, 24),
+                            );
+                            ui.painter()
+                                .circle_filled(center, 38.0, Color32::from_rgb(18, 62, 45));
+                            ui.painter().circle_stroke(
+                                center,
+                                38.0,
+                                egui::Stroke::new(1.0, ACCENT),
+                            );
+                            ui.painter().image(
+                                icons.music.id(),
+                                egui::Rect::from_center_size(center, egui::vec2(34.0, 34.0)),
+                                egui::Rect::from_min_max(
+                                    egui::pos2(0.0, 0.0),
+                                    egui::pos2(1.0, 1.0),
+                                ),
+                                ACCENT_LIGHT,
+                            );
+                            ui.add_space(12.0);
+                            ui.label(
+                                egui::RichText::new("АУДИО")
+                                    .font(body_font(10.5))
+                                    .color(ACCENT_LIGHT),
+                            );
+                            ui.add_space(3.0);
+                            ui.label(
+                                egui::RichText::new(&info.title)
+                                    .font(heading_font(24.0))
+                                    .color(TEXT),
+                            );
+                            ui.add_space(5.0);
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "{} · {} / {}",
+                                    info.codec,
+                                    format_time(snap.position_ms as f64 / 1000.0),
+                                    format_time(snap.duration_ms as f64 / 1000.0)
+                                ))
+                                .font(mono_font(12.0))
+                                .color(TEXT_DIM),
+                            );
+                            ui.add_space(16.0);
+                            ui.separator();
+                            ui.add_space(10.0);
+                            ui.label(
+                                egui::RichText::new(
+                                    "Пробел — пуск/пауза · ←/→ — ±5 с · F — полноэкранный режим",
+                                )
+                                .font(body_font(11.5))
+                                .color(TEXT_FAINT),
+                            );
+                        });
+                    });
+            },
         );
     });
 }
 
-fn welcome_screen(ui: &mut egui::Ui, ffmpeg_info: &str, snap: &Snapshot) {
+fn welcome_screen(
+    ui: &mut egui::Ui,
+    ffmpeg_info: &str,
+    _snap: &Snapshot,
+    icons: &UiIcons,
+) -> WelcomeAction {
+    let mut action = WelcomeAction::None;
     ui.vertical_centered(|ui| {
-        ui.add_space(ui.available_height() * 0.28);
-        ui.heading(
-            egui::RichText::new(APP_NAME)
-                .size(40.0)
-                .strong()
-                .color(egui::Color32::from_rgb(235, 238, 245)),
+        ui.add_space((ui.available_height() - 430.0).max(16.0) * 0.42);
+        let card_width = 540.0f32.min(ui.available_width() - 32.0);
+        ui.allocate_ui_with_layout(
+            egui::vec2(card_width, 0.0),
+            egui::Layout::top_down(egui::Align::Center),
+            |ui| {
+                egui::Frame::NONE
+                    .fill(Color32::from_rgb(12, 20, 17))
+                    .stroke(egui::Stroke::new(1.0, BORDER))
+                    .corner_radius(egui::CornerRadius::same(22))
+                    .inner_margin(egui::Margin::symmetric(32, 30))
+                    .shadow(egui::epaint::Shadow {
+                        offset: [0, 18],
+                        blur: 44,
+                        spread: 0,
+                        color: Color32::from_black_alpha(120),
+                    })
+                    .show(ui, |ui| {
+                        ui.set_width(card_width - 64.0);
+                        ui.vertical_centered(|ui| {
+                            ui.add(egui::Image::new((
+                                icons.app.id(),
+                                egui::vec2(76.0, 76.0),
+                            )));
+                            ui.add_space(8.0);
+                            ui.label(
+                                egui::RichText::new(APP_NAME)
+                                    .font(heading_font(32.0))
+                                    .color(TEXT),
+                            );
+                            ui.add_space(2.0);
+                            ui.label(
+                                egui::RichText::new("Видеоплеер для Windows 10 и 11")
+                                    .font(body_font(14.0))
+                                    .color(ACCENT_LIGHT),
+                            );
+                            ui.add_space(12.0);
+                            ui.label(
+                                egui::RichText::new(
+                                    "Перетащите видео или папку в окно — или откройте файл кнопкой ниже.",
+                                )
+                                .font(body_font(13.5))
+                                .color(TEXT_DIM),
+                            );
+                            ui.add_space(18.0);
+                            ui.horizontal(|ui| {
+                                let row_width = 310.0;
+                                ui.add_space(((ui.available_width() - row_width) / 2.0).max(0.0));
+                                if primary_button(ui, "Открыть файл", Some(&icons.open_file))
+                                    .clicked()
+                                {
+                                    action = WelcomeAction::OpenFile;
+                                }
+                                if secondary_button(ui, "Открыть папку", Some(&icons.open_folder))
+                                    .clicked()
+                                {
+                                    action = WelcomeAction::OpenFolder;
+                                }
+                            });
+                            ui.add_space(18.0);
+                            ui.label(
+                                egui::RichText::new(
+                                    "MP4 · MKV · AVI · MOV · WebM · HEVC 10-бит · AV1 · FLAC · MP3",
+                                )
+                                .font(body_font(11.0))
+                                .color(TEXT_FAINT),
+                            );
+                            ui.add_space(6.0);
+                            ui.label(
+                                egui::RichText::new(ffmpeg_info)
+                                    .font(mono_font(10.0))
+                                    .color(TEXT_FAINT),
+                            );
+                        });
+                    });
+            },
         );
-        ui.add_space(6.0);
-        ui.label(
-            egui::RichText::new("Перетащите видео или папку в окно либо нажмите Ctrl+O")
-                .size(15.0)
-                .color(TEXT_DIM),
-        );
-        ui.add_space(22.0);
-        ui.label(
-            egui::RichText::new(ffmpeg_info)
-                .monospace()
-                .size(12.0)
-                .color(egui::Color32::from_rgb(110, 190, 130)),
-        );
-
-        if snap.info.is_none() && snap.error.is_none() {
-            ui.add_space(18.0);
-            ui.label(
-                egui::RichText::new(
-                    "Пробел — пуск/пауза · ←/→ — ±5 с · N/P — файлы · R — повтор · L — плейлист · F — полноэкранный режим",
-                )
-                .size(12.0)
-                .color(TEXT_DIM),
-            );
-        }
     });
+    action
 }
 
-fn help_section(ui: &mut egui::Ui, title: &str) {
-    ui.add_space(10.0);
-    ui.heading(egui::RichText::new(title).size(17.0));
-    ui.add_space(2.0);
+fn help_card(ui: &mut egui::Ui, title: &str, add_contents: impl FnOnce(&mut egui::Ui)) {
+    ui.add_space(6.0);
+    card_frame().show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.label(
+            egui::RichText::new(title)
+                .font(heading_font(15.0))
+                .color(TEXT),
+        );
+        ui.add_space(2.0);
+        add_contents(ui);
+    });
 }
 
 fn help_line(ui: &mut egui::Ui, text: &str) {
-    ui.label(egui::RichText::new(format!("• {text}")).size(13.0));
+    ui.horizontal_wrapped(|ui| {
+        ui.label(egui::RichText::new("•").font(body_font(12.5)).color(ACCENT));
+        ui.label(
+            egui::RichText::new(text)
+                .font(body_font(12.8))
+                .color(TEXT_DIM),
+        );
+    });
 }
 
 fn help_key(ui: &mut egui::Ui, key: &str, description: &str) {
     ui.horizontal(|ui| {
-        ui.add_sized(
-            [235.0, 18.0],
-            egui::Label::new(egui::RichText::new(key).monospace().size(12.5)),
+        key_cap(ui, key, 215.0);
+        ui.label(
+            egui::RichText::new(description)
+                .font(body_font(12.8))
+                .color(TEXT_DIM),
         );
-        ui.label(egui::RichText::new(description).size(13.0));
     });
+}
+
+fn ellipsize(ui: &egui::Ui, text: &str, font: egui::FontId, max_width: f32) -> String {
+    let width = |s: &str| {
+        ui.painter()
+            .layout_no_wrap(s.to_owned(), font.clone(), Color32::WHITE)
+            .size()
+            .x
+    };
+    if width(text) <= max_width {
+        return text.to_owned();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let mut low = 0usize;
+    let mut high = chars.len();
+    while low < high {
+        let mid = (low + high).div_ceil(2);
+        let mut candidate: String = chars[..mid].iter().collect();
+        candidate.push('…');
+        if width(&candidate) <= max_width {
+            low = mid;
+        } else {
+            high = mid - 1;
+        }
+    }
+    let mut result: String = chars[..low].iter().collect();
+    result.push('…');
+    result
 }
 
 fn format_time(seconds: f64) -> String {
@@ -1659,19 +2142,4 @@ fn format_time(seconds: f64) -> String {
     } else {
         format!("{minutes}:{seconds:02}")
     }
-}
-
-fn configure_style(ctx: &egui::Context) {
-    let mut visuals = egui::Visuals::dark();
-    visuals.panel_fill = egui::Color32::from_rgb(11, 12, 15);
-    visuals.window_fill = egui::Color32::from_rgb(20, 21, 26);
-    visuals.override_text_color = Some(egui::Color32::from_rgb(226, 230, 238));
-    visuals.selection.bg_fill = egui::Color32::from_rgb(43, 116, 214);
-    ctx.set_theme(egui::ThemePreference::Dark);
-    ctx.set_visuals_of(egui::Theme::Dark, visuals);
-
-    ctx.all_styles_mut(|style| {
-        style.spacing.item_spacing = egui::vec2(8.0, 6.0);
-        style.spacing.interact_size.y = 26.0;
-    });
 }

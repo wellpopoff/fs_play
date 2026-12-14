@@ -4,6 +4,8 @@ mod app;
 mod config;
 mod platform;
 mod playback;
+mod ui;
+mod ui_icons;
 mod video_renderer;
 
 use std::ffi::CStr;

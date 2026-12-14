@@ -16,7 +16,7 @@ English documentation: [README.md](README.md) · [docs/USER_GUIDE.md](docs/USER_
 
 ## Возможности
 
-- **оолная поддержка FFmpeg 9.1** (LGPL shared): MP4, MKV, AVI, MOV, WebM, WMV,
+- **Полная поддержка FFmpeg 9.1** (LGPL shared): MP4, MKV, AVI, MOV, WebM, WMV,
   FLV, TS/M2TS, OGV и всё остальное, что открывает FFmpeg.
 - **Видео**: H.264, HEVC (включая 10-бит), VP9, AV1, MPEG-2 и другие кодеки.
 - **Звук**: AAC, MP3, AC3, FLAC, Opus, Vorbis, WAV. Аудиофайлы без видеодорожки
@@ -28,10 +28,10 @@ English documentation: [README.md](README.md) · [docs/USER_GUIDE.md](docs/USER_
 - **Запуск в полноэкранном режиме по умолчанию**: при запуске отображается
   только видео; панель управления и курсор появляются при движении мыши. Монитор
   для полноэкранного режима выбирается в настройках.
-- **олейлист** (файл, папка, перетаскивание), повтор: выкл. / всё / один файл
+- **Плейлист** (файл, папка, перетаскивание), повтор: выкл. / всё / один файл
   (по умолчанию — один файл), перемешивание, переход к следующему и предыдущему
   файлу.
-- **ррей**: показать или скрыть окно, пауза, следующий файл, повтор, справка,
+- **Трей**: показать или скрыть окно, пауза, следующий файл, повтор, справка,
   выход; закрытие окна в трей.
 - **Одна копия**: при повторном запуске файл передаётся уже работающему плееру
   (или показывается его окно), а новый процесс завершается.
@@ -41,11 +41,11 @@ English documentation: [README.md](README.md) · [docs/USER_GUIDE.md](docs/USER_
 
 ## Скриншоты
 
-| олейлист | Настройки |
+| Плейлист | Настройки |
 |---|---|
 | ![](docs/images/playlist.png) | ![](docs/images/settings.png) |
 
-| Справка | оолный экран |
+| Справка | Полный экран |
 |---|---|
 | ![](docs/images/help.png) | ![](docs/images/fullscreen.jpg) |
 
@@ -57,8 +57,8 @@ English documentation: [README.md](README.md) · [docs/USER_GUIDE.md](docs/USER_
   автозапуска и ярлыком справки. Visual C++ Redistributable не требуется.
 - `fs_play-portable-x64.zip` — распакуйте архив и запустите `fs_play.exe`.
 
-рребуется Windows 10 или 11 (x64). Файл не подписан, поэтому SmartScreen может
-показать предупреждение: выберите «оодробнее» → «Выполнить в любом случае».
+Требуется Windows 10 или 11 (x64). Файл не подписан, поэтому SmartScreen может
+показать предупреждение: выберите «Подробнее» → «Выполнить в любом случае».
 
 ## Быстрый старт
 
@@ -73,7 +73,7 @@ English documentation: [README.md](README.md) · [docs/USER_GUIDE.md](docs/USER_
 
 | Клавиши | Действие |
 |---|---|
-| `оробел` / щелчок по видео | пуск / пауза |
+| `Пробел` / щелчок по видео | пуск / пауза |
 | `←` / `→` | −5 / +5 секунд |
 | `Shift` + `←` / `→` | −30 / +30 секунд |
 | `↑` / `↓` | громкость |
@@ -100,7 +100,7 @@ fs_play.exe --no-autostart     выключить автозапуск
 
 ## Сборка
 
-рребования: Rust (MSVC), Visual Studio Build Tools (C++), Python и pip (для
+Требования: Rust (MSVC), Visual Studio Build Tools (C++), Python и pip (для
 libclang), доступ в интернет при первой сборке. Inno Setup 6 нужен только для
 создания установщика.
 
@@ -122,10 +122,10 @@ libclang), доступ в интернет при первой сборке. In
 - [Архитектура](docs/ARCHITECTURE.ru.md) · [Architecture (EN)](docs/ARCHITECTURE.md)
 - [Вопросы и ответы](docs/FAQ.ru.md) · [FAQ (EN)](docs/FAQ.md)
 - [История изменений](CHANGELOG.ru.md) · [Changelog](CHANGELOG.md)
-- [оланы развития](ROADMAP.ru.md) · [Roadmap](ROADMAP.md)
+- [Планы развития](ROADMAP.ru.md) · [Roadmap](ROADMAP.md)
 - [Безопасность](SECURITY.ru.md) · [Security](SECURITY.md)
 - [Участие в проекте](CONTRIBUTING.ru.md) · [Contributing](CONTRIBUTING.md)
-- [оубликация на GitHub](docs/GITHUB_PUBLISH.ru.md) · [Publishing (EN)](docs/GITHUB_PUBLISH.md)
+- [Публикация на GitHub](docs/GITHUB_PUBLISH.ru.md) · [Publishing (EN)](docs/GITHUB_PUBLISH.md)
 - Встроенная справка: `F1`; в поставке — `HELP.html` и `HELP.txt`.
 
 ## Лицензии

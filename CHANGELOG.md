@@ -16,10 +16,14 @@ All notable changes to this project.
   autostart, hardware decoding, fullscreen start, monitor, playlist visibility,
   last folder, window position and client size.
 - Fallback single-instance detection via the process list.
+- New application, tray (playing and paused) and UI icons; unified green palette.
 - GitHub CI/release workflows (repository preparation).
 
 ### Changed
 
+- Modern interface: dark theme with green accents, floating control dock with a
+  custom seek bar, icon buttons with tooltips, welcome and audio cards, refreshed
+  playlist, modal settings and help windows.
 - Renamed the product, executable, installer, registry keys, tray, documentation and
   settings folder to **fs_play**.
 - Settings from the old `RustPlayer` folder are migrated automatically; legacy

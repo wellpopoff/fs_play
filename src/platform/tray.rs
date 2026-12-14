@@ -58,7 +58,7 @@ impl Tray {
         let icon = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
             .with_tooltip("fs_play")
-            .with_icon(build_icon())
+            .with_icon(tray_icon(true))
             .build()
             .map_err(|err| log::warn!("tray icon is not available: {err}"))
             .ok()?;
@@ -120,6 +120,9 @@ impl Tray {
         } else {
             "Продолжить"
         });
+        if let Err(err) = self.icon.set_icon(Some(tray_icon(!playing))) {
+            log::warn!("cannot update tray icon: {err}");
+        }
     }
 
     pub fn set_repeat(&self, repeat: &str) {
@@ -133,35 +136,12 @@ impl Tray {
     }
 }
 
-fn build_icon() -> Icon {
-    const SIZE: u32 = 32;
-    let mut rgba = vec![0u8; (SIZE * SIZE * 4) as usize];
-    let center = 16.0f32;
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let index = ((y * SIZE + x) * 4) as usize;
-            let dx = x as f32 + 0.5 - center;
-            let dy = y as f32 + 0.5 - center;
-            let distance = (dx * dx + dy * dy).sqrt();
-            let (r, g, b, a) = if distance <= 14.0 {
-                let tx = x as f32 - 10.0;
-                let half_height = 8.0 - tx * 0.28;
-                if (0.0..=13.0).contains(&tx) && dy.abs() <= half_height {
-                    (245, 248, 255, 255)
-                } else {
-                    (43, 116, 214, 255)
-                }
-            } else if distance <= 15.0 {
-                (43, 116, 214, 150)
-            } else {
-                (0, 0, 0, 0)
-            };
-            rgba[index] = r;
-            rgba[index + 1] = g;
-            rgba[index + 2] = b;
-            rgba[index + 3] = a;
-        }
-    }
-    Icon::from_rgba(rgba, SIZE, SIZE)
-        .unwrap_or_else(|_| Icon::from_rgba(vec![255, 255, 255, 255], 1, 1).expect("1x1 icon"))
+const TRAY_SIZE: u32 = 32;
+const TRAY_PLAYING: &[u8] = include_bytes!("../../assets/icons/tray-playing-32.rgba");
+const TRAY_PAUSED: &[u8] = include_bytes!("../../assets/icons/tray-paused-32.rgba");
+
+fn tray_icon(paused: bool) -> Icon {
+    let bytes = if paused { TRAY_PAUSED } else { TRAY_PLAYING };
+    Icon::from_rgba(bytes.to_vec(), TRAY_SIZE, TRAY_SIZE)
+        .unwrap_or_else(|_| Icon::from_rgba(vec![255; 4], 1, 1).expect("1x1 icon"))
 }
