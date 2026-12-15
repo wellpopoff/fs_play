@@ -48,6 +48,8 @@ All notable changes to this project.
 - JSON settings with a UTF-8 BOM were ignored.
 - Alignment padding from FFmpeg audio frames could leak into the audio buffer, and
   video/audio frame buffers were not checked for sufficient length.
+- The cursor is now reliably hidden in kiosk mode, even while the mouse moves,
+  and shown again after leaving with `Esc`.
 
 ## [0.1.0] — 2026-12-14
 

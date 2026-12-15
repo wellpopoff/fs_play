@@ -472,6 +472,7 @@ impl PlayerApp {
             window::clip_cursor_to_window_monitor(hwnd, KIOSK_CLIP_INSET);
             self.last_kiosk_clip = Instant::now();
         }
+        window::ensure_cursor_hidden();
     }
 
     fn exit_kiosk(&mut self, ctx: &egui::Context) {
@@ -484,6 +485,7 @@ impl PlayerApp {
         self.pending_pause_click = None;
         self.seek_drag = None;
         window::release_cursor_clip();
+        window::release_cursor_hide();
         if let Some(tray) = &self.tray {
             tray.set_visible(true);
         }
@@ -518,6 +520,7 @@ impl PlayerApp {
             self.cursor_hidden = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::CursorVisible(false));
         }
+        window::ensure_cursor_hidden();
         if let Some(hwnd) = self.hwnd
             && self.last_kiosk_clip.elapsed() > Duration::from_millis(400)
         {
