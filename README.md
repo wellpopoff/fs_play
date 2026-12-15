@@ -24,6 +24,9 @@ playlists, repeat modes and a fullscreen-first UI.
 - **Audio master clock**: video is synchronized to audio playback.
 - **Fullscreen-first**: starts in fullscreen by default; only video is visible,
   controls and cursor appear on demand. Choose the fullscreen monitor in settings.
+- **Kiosk mode**: fullscreen video without any controls; mouse, touch and
+  drag-and-drop are disabled, Windows hot corners are blocked; `Esc` is the only
+  way out.
 - **Playlist** (file/folder/drag & drop), repeat off/all/one (one file by default),
   shuffle, next/previous.
 - **Tray**: show/hide, play/pause, next, repeat, help, exit; close-to-tray.
@@ -86,6 +89,7 @@ fs_play.exe --register         add "Open with" associations
 fs_play.exe --unregister       remove associations
 fs_play.exe --autostart        enable autostart
 fs_play.exe --no-autostart     disable autostart
+fs_play.exe --kiosk            start in kiosk mode
 ```
 
 ## Build

@@ -5,10 +5,12 @@ use std::ffi::c_void;
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{
-    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
+    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
+    MONITORINFOEXW, MonitorFromWindow,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowRect, MONITORINFOF_PRIMARY, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
+    ClipCursor, GetWindowRect, MONITORINFOF_PRIMARY, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
+    SetWindowPos,
 };
 use windows::core::BOOL;
 
@@ -137,6 +139,40 @@ pub fn set_window_rect(hwnd: isize, rect: (i32, i32, i32, i32)) {
             height.max(1),
             SWP_NOZORDER | SWP_NOACTIVATE,
         );
+    }
+}
+
+/// Keeps the cursor inside the monitor with an inset from all edges, which
+/// prevents Windows hot corners and edge-triggered shell panels.
+pub fn clip_cursor_to_window_monitor(hwnd: isize, inset: i32) {
+    let hwnd = HWND(hwnd as *mut c_void);
+    unsafe {
+        // SAFETY: caller passes a valid top-level window handle; the monitor
+        // info structure is initialized with its size.
+        let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        let mut info = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        if GetMonitorInfoW(monitor, &mut info as *mut MONITORINFO).as_bool() {
+            let area = info.rcMonitor;
+            let rect = RECT {
+                left: area.left + inset,
+                top: area.top + inset,
+                right: area.right - inset,
+                bottom: area.bottom - inset,
+            };
+            if rect.right > rect.left && rect.bottom > rect.top {
+                let _ = ClipCursor(Some(&rect as *const RECT));
+            }
+        }
+    }
+}
+
+pub fn release_cursor_clip() {
+    unsafe {
+        // SAFETY: releasing a cursor clip does not require any window state.
+        let _ = ClipCursor(None);
     }
 }
 

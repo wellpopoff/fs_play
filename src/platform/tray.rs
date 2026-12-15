@@ -134,6 +134,12 @@ impl Tray {
     pub fn set_tooltip(&self, text: &str) {
         let _ = self.icon.set_tooltip(Some(text));
     }
+
+    pub fn set_visible(&self, visible: bool) {
+        if let Err(err) = self.icon.set_visible(visible) {
+            log::warn!("cannot change tray visibility: {err}");
+        }
+    }
 }
 
 const TRAY_SIZE: u32 = 32;

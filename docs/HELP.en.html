@@ -62,6 +62,14 @@ Version 0.2.0 · FFmpeg 9.1 (LGPL shared)</div>
   <li>Select the monitor in Settings → “Monitor for fullscreen”. “System (default)” keeps the current monitor.</li>
 </ul>
 
+<h2>Kiosk mode</h2>
+<ul>
+  <li>Enabled by “Kiosk mode” in settings or by the <code>--kiosk</code> command-line flag.</li>
+  <li>The player runs fullscreen: the control dock, playlist, cursor and tray icon are hidden.</li>
+  <li>Mouse, touch and drag-and-drop do not control playback; playback keys still work and <kbd>Esc</kbd> leaves the mode.</li>
+  <li>Close requests and <kbd>Alt+F4</kbd> are ignored; the cursor is clipped inside the monitor edges so Windows hot corners do not trigger.</li>
+</ul>
+
 <h2>Playlist and repeat</h2>
 <ul>
   <li>Open files or folders, or drag them into the window.</li>
@@ -76,13 +84,14 @@ Version 0.2.0 · FFmpeg 9.1 (LGPL shared)</div>
 </ul>
 
 <h2>Settings</h2>
-<p>Close to tray, autostart, hardware decoding, fullscreen start, monitor, file
-associations. Saved in <code>%APPDATA%\fs_play\settings.json</code>.</p>
+<p>Close to tray, autostart, hardware decoding, fullscreen start, monitor, kiosk mode,
+file associations. Saved in <code>%APPDATA%\fs_play\settings.json</code>.</p>
 
 <h2>Command line</h2>
 <pre><code>fs_play.exe "D:\video.mkv"
 fs_play.exe --register / --unregister
-fs_play.exe --autostart / --no-autostart</code></pre>
+fs_play.exe --autostart / --no-autostart
+fs_play.exe --kiosk "D:\video.mkv"</code></pre>
 
 <h2>Troubleshooting</h2>
 <ul>

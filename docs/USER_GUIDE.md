@@ -38,6 +38,20 @@ GPU, supports fullscreen playback, the system tray, playlists and repeat modes.
 - Settings → **Monitor for fullscreen** selects a monitor. “System (default)”
   uses the monitor where the window currently is.
 
+## Kiosk mode
+
+- Enable it with **Kiosk mode** in settings or with the `--kiosk` command-line
+  flag (optionally together with a file or folder).
+- The player runs fullscreen on the selected monitor: the control dock, playlist,
+  cursor and tray icon are hidden.
+- Mouse, touch and drag-and-drop do not control playback. Playback keys (Space,
+  arrows, `M`, `N`/`P`, `R`) keep working.
+- `Esc` is the only way out; close requests and `Alt+F4` are ignored.
+- Windows hot corners and edges are blocked: the cursor is clipped inside the
+  screen with a small inset from the monitor edges.
+- Pressing `Esc` returns to the normal windowed mode and turns off the kiosk
+  setting.
+
 ## Playlist and repeat
 
 - Open a folder to add all supported files (sorted by name), or drop several files.
@@ -63,6 +77,7 @@ GPU, supports fullscreen playback, the system tray, playlists and repeat modes.
 - **Hardware decoding (D3D11VA)** — disable only if the driver misbehaves.
 - **Start in fullscreen** — enabled by default.
 - **Monitor for fullscreen** — choose a specific monitor.
+- **Kiosk mode** — fullscreen video without controls; `Esc` exits.
 - **File associations** — add/remove the “Open with” entry.
 - **Help** — opens the built-in help.
 
@@ -70,7 +85,7 @@ All settings are saved in `%APPDATA%\fs_play\settings.json`:
 
 - volume, mute, repeat mode, shuffle;
 - close-to-tray, autostart, hardware decoding;
-- fullscreen start, monitor;
+- fullscreen start, kiosk mode, monitor;
 - playlist visibility, last folder;
 - window position and client size.
 
@@ -92,6 +107,7 @@ fs_play.exe --register       add “Open with” associations
 fs_play.exe --unregister     remove associations
 fs_play.exe --autostart      enable autostart
 fs_play.exe --no-autostart   disable autostart
+fs_play.exe --kiosk          start in kiosk mode
 ```
 
 ## Integration with Windows

@@ -25,6 +25,7 @@ pub const APP_NAME: &str = "fs_play";
 
 const CONTROLS_IDLE: Duration = Duration::from_millis(2500);
 const APP_ICON: &[u8] = include_bytes!("../assets/icons/app-64.rgba");
+const KIOSK_CLIP_INSET: i32 = 3;
 
 const MEDIA_EXTENSIONS: &[&str] = &[
     "mp4", "mkv", "avi", "mov", "webm", "wmv", "flv", "ts", "m4v", "mpg", "mpeg", "m2ts", "3gp",
@@ -136,6 +137,8 @@ pub struct PlayerApp {
     seek_drag: Option<f64>,
 
     fullscreen: bool,
+    kiosk: bool,
+    last_kiosk_clip: Instant,
     controls_visible: bool,
     cursor_hidden: bool,
     last_activity: Instant,
@@ -182,6 +185,7 @@ struct Actions {
     open_help: bool,
     close_help: bool,
     close_settings: bool,
+    exit_kiosk: bool,
 }
 
 impl PlayerApp {
@@ -195,7 +199,8 @@ impl PlayerApp {
         theme::configure(ctx);
         let player = Player::new();
         let repeat = RepeatMode::from_str(&settings.repeat);
-        let start_fullscreen = settings.start_fullscreen;
+        let kiosk = settings.kiosk_mode;
+        let start_fullscreen = settings.start_fullscreen || kiosk;
         let tray = Tray::new();
         let icons = UiIcons::new(ctx);
         let mut app = Self {
@@ -216,6 +221,8 @@ impl PlayerApp {
             muted: settings.muted,
             seek_drag: None,
             fullscreen: false,
+            kiosk,
+            last_kiosk_clip: Instant::now(),
             controls_visible: true,
             cursor_hidden: false,
             last_activity: Instant::now(),
@@ -250,6 +257,11 @@ impl PlayerApp {
         }
         if let Some(path) = open_path {
             app.open_paths(vec![path]);
+        }
+        if app.kiosk
+            && let Some(tray) = &app.tray
+        {
+            tray.set_visible(false);
         }
         app
     }
@@ -384,6 +396,9 @@ impl PlayerApp {
     }
 
     fn toggle_fullscreen(&mut self, ctx: &egui::Context) {
+        if self.kiosk {
+            return;
+        }
         if self.fullscreen {
             self.exit_fullscreen(ctx);
         } else {
@@ -436,6 +451,75 @@ impl PlayerApp {
         }
     }
 
+    fn enter_kiosk(&mut self, ctx: &egui::Context) {
+        self.kiosk = true;
+        self.settings.kiosk_mode = true;
+        self.dirty = true;
+        self.show_settings = false;
+        self.show_help = false;
+        self.pending_pause_click = None;
+        self.seek_drag = None;
+        if let Some(tray) = &self.tray {
+            tray.set_visible(false);
+        }
+        if !self.fullscreen {
+            self.enter_fullscreen(ctx);
+        }
+        self.controls_visible = false;
+        self.cursor_hidden = true;
+        ctx.send_viewport_cmd(egui::ViewportCommand::CursorVisible(false));
+        if let Some(hwnd) = self.hwnd {
+            window::clip_cursor_to_window_monitor(hwnd, KIOSK_CLIP_INSET);
+            self.last_kiosk_clip = Instant::now();
+        }
+    }
+
+    fn exit_kiosk(&mut self, ctx: &egui::Context) {
+        if !self.kiosk {
+            return;
+        }
+        self.kiosk = false;
+        self.settings.kiosk_mode = false;
+        self.dirty = true;
+        self.pending_pause_click = None;
+        self.seek_drag = None;
+        window::release_cursor_clip();
+        if let Some(tray) = &self.tray {
+            tray.set_visible(true);
+        }
+        if self.fullscreen {
+            self.exit_fullscreen(ctx);
+        } else {
+            self.controls_visible = true;
+            self.cursor_hidden = false;
+            ctx.send_viewport_cmd(egui::ViewportCommand::CursorVisible(true));
+        }
+        self.last_activity = Instant::now();
+        // Persist the disabled kiosk flag immediately, but let the regular
+        // autosave capture the restored window geometry after winit reports it.
+        self.settings.save();
+    }
+
+    fn enforce_kiosk(&mut self, ctx: &egui::Context) {
+        if !self.kiosk {
+            return;
+        }
+        if !self.fullscreen {
+            self.enter_fullscreen(ctx);
+        }
+        self.controls_visible = false;
+        if !self.cursor_hidden {
+            self.cursor_hidden = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::CursorVisible(false));
+        }
+        if let Some(hwnd) = self.hwnd
+            && self.last_kiosk_clip.elapsed() > Duration::from_millis(400)
+        {
+            window::clip_cursor_to_window_monitor(hwnd, KIOSK_CLIP_INSET);
+            self.last_kiosk_clip = Instant::now();
+        }
+    }
+
     fn hide_window(&mut self, ctx: &egui::Context) {
         if self.window_visible {
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
@@ -466,6 +550,10 @@ impl PlayerApp {
     }
 
     fn poll_ipc(&mut self, ctx: &egui::Context) {
+        if self.kiosk {
+            while self.ipc.try_recv().is_ok() {}
+            return;
+        }
         while let Ok(message) = self.ipc.try_recv() {
             if message == "show" {
                 self.show_window(ctx);
@@ -487,6 +575,9 @@ impl PlayerApp {
             return;
         };
         let actions = tray.poll();
+        if self.kiosk {
+            return;
+        }
         for action in actions {
             match action {
                 TrayAction::ToggleWindow => self.toggle_window(ctx),
@@ -584,6 +675,10 @@ impl PlayerApp {
         if !requested {
             return;
         }
+        if self.kiosk && !self.allow_exit {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            return;
+        }
         if self.allow_exit {
             self.save_settings(ctx);
             return;
@@ -598,6 +693,10 @@ impl PlayerApp {
     }
 
     fn quit(&mut self, ctx: &egui::Context) {
+        if self.kiosk {
+            return;
+        }
+        window::release_cursor_clip();
         self.save_settings(ctx);
         self.allow_exit = true;
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -632,6 +731,7 @@ impl PlayerApp {
             return;
         }
         let mut close = false;
+        let mut enter_kiosk_now = false;
         let modal = egui::Modal::new(egui::Id::unique("settings_modal"))
             .backdrop_color(egui::Color32::from_black_alpha(150))
             .frame(modal_frame())
@@ -697,6 +797,31 @@ impl PlayerApp {
                                             .font(body_font(12.0))
                                             .color(DANGER),
                                     );
+                                }
+                            }
+                        });
+                        ui.add_space(10.0);
+
+                        card_frame().show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(
+                                egui::RichText::new("КИОСК-РЕЖИМ")
+                                    .font(body_font(10.5))
+                                    .color(ACCENT_LIGHT),
+                            );
+                            ui.add_space(2.0);
+                            let mut kiosk_mode = self.settings.kiosk_mode;
+                            if toggle_row(
+                                ui,
+                                "Режим киоска",
+                                "Полный экран без управления; выход — Esc",
+                                &mut kiosk_mode,
+                            ) {
+                                self.settings.kiosk_mode = kiosk_mode;
+                                self.dirty = true;
+                                if kiosk_mode {
+                                    enter_kiosk_now = true;
+                                    close = true;
                                 }
                             }
                         });
@@ -848,7 +973,10 @@ impl PlayerApp {
         if modal.backdrop_response.clicked() {
             close = true;
         }
-        if close {
+        if enter_kiosk_now {
+            self.show_settings = false;
+            self.enter_kiosk(ctx);
+        } else if close {
             self.show_settings = false;
         }
     }
@@ -921,6 +1049,7 @@ impl PlayerApp {
 
         ctx.input(|input| {
             activity = !input.events.is_empty() || input.pointer.delta() != egui::Vec2::ZERO;
+            let kiosk = self.kiosk;
 
             if input.key_pressed(egui::Key::Space) {
                 actions.toggle_play = true;
@@ -938,23 +1067,16 @@ impl PlayerApp {
             if input.key_pressed(egui::Key::ArrowDown) {
                 actions.volume_delta -= 0.05;
             }
-            if input.key_pressed(egui::Key::F) || input.key_pressed(egui::Key::F11) {
-                actions.toggle_fullscreen = true;
-            }
-            if input.modifiers.alt && input.key_pressed(egui::Key::Enter) {
-                actions.toggle_fullscreen = true;
-            }
             if input.key_pressed(egui::Key::Escape) {
-                if self.show_settings {
+                if kiosk {
+                    actions.exit_kiosk = true;
+                } else if self.show_settings {
                     actions.close_settings = true;
                 } else if self.show_help {
                     actions.close_help = true;
                 } else if self.fullscreen {
                     actions.exit_fullscreen = true;
                 }
-            }
-            if input.modifiers.command && input.key_pressed(egui::Key::O) {
-                actions.open_dialog = true;
             }
             if input.key_pressed(egui::Key::N) || input.key_pressed(egui::Key::PageDown) {
                 actions.next = true;
@@ -968,32 +1090,47 @@ impl PlayerApp {
             if input.key_pressed(egui::Key::R) {
                 actions.cycle_repeat = true;
             }
-            if input.key_pressed(egui::Key::L) {
-                actions.toggle_playlist = true;
-            }
-            if input.key_pressed(egui::Key::F2) {
-                actions.open_settings = true;
-            }
-            if input.key_pressed(egui::Key::F1) {
-                actions.open_help = true;
-            }
-            if input.modifiers.command && input.key_pressed(egui::Key::Comma) {
-                actions.open_settings = true;
+            if !kiosk {
+                if input.key_pressed(egui::Key::F) || input.key_pressed(egui::Key::F11) {
+                    actions.toggle_fullscreen = true;
+                }
+                if input.modifiers.alt && input.key_pressed(egui::Key::Enter) {
+                    actions.toggle_fullscreen = true;
+                }
+                if input.modifiers.command && input.key_pressed(egui::Key::O) {
+                    actions.open_dialog = true;
+                }
+                if input.key_pressed(egui::Key::L) {
+                    actions.toggle_playlist = true;
+                }
+                if input.key_pressed(egui::Key::F2) {
+                    actions.open_settings = true;
+                }
+                if input.key_pressed(egui::Key::F1) {
+                    actions.open_help = true;
+                }
+                if input.modifiers.command && input.key_pressed(egui::Key::Comma) {
+                    actions.open_settings = true;
+                }
             }
         });
 
-        for dropped in ctx.input(|input| input.raw.dropped_files.clone()) {
-            let path = dropped.path().to_path_buf();
-            if path.is_dir() {
-                self.open_folder(&path);
-            } else {
-                actions.open_path = Some(path);
+        if !self.kiosk {
+            for dropped in ctx.input(|input| input.raw.dropped_files.clone()) {
+                let path = dropped.path().to_path_buf();
+                if path.is_dir() {
+                    self.open_folder(&path);
+                } else {
+                    actions.open_path = Some(path);
+                }
             }
         }
 
         if activity {
             self.last_activity = Instant::now();
-            self.controls_visible = true;
+            if !self.kiosk {
+                self.controls_visible = true;
+            }
         }
 
         if let Some(path) = actions.open_path.take() {
@@ -1045,6 +1182,9 @@ impl PlayerApp {
         if actions.close_settings {
             self.show_settings = false;
         }
+        if actions.exit_kiosk {
+            self.exit_kiosk(ctx);
+        }
         if actions.toggle_fullscreen {
             self.toggle_fullscreen(ctx);
         }
@@ -1066,6 +1206,14 @@ impl PlayerApp {
     }
 
     fn update_auto_hide(&mut self, ctx: &egui::Context, _snap: &Snapshot) {
+        if self.kiosk {
+            self.controls_visible = false;
+            if !self.cursor_hidden {
+                self.cursor_hidden = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::CursorVisible(false));
+            }
+            return;
+        }
         let idle = self.last_activity.elapsed() > CONTROLS_IDLE;
         // Fullscreen is video-only: the transport bar and cursor show up only
         // while the user is moving the mouse or pressing keys.
@@ -1207,6 +1355,25 @@ impl PlayerApp {
                             );
                         });
 
+                        help_card(ui, "Режим киоска", |ui| {
+                            help_line(
+                                ui,
+                                "Включается переключателем «Режим киоска» в настройках или параметром --kiosk.",
+                            );
+                            help_line(
+                                ui,
+                                "Плеер работает в полноэкранном режиме: панель управления, плейлист, курсор и значок в трее скрыты.",
+                            );
+                            help_line(
+                                ui,
+                                "Мышь, касания и перетаскивание файлов не управляют плеером; клавиши воспроизведения работают, Esc — выход из режима.",
+                            );
+                            help_line(
+                                ui,
+                                "Закрытие окна и Alt+F4 игнорируются; курсор ограничен экраном с отступом от краёв, поэтому горячие углы Windows не срабатывают.",
+                            );
+                        });
+
                         help_card(ui, "Плейлист и повтор", |ui| {
                             help_line(
                                 ui,
@@ -1261,6 +1428,10 @@ impl PlayerApp {
                             );
                             help_line(
                                 ui,
+                                "Режим киоска — полноэкранное видео без управления; выход — Esc.",
+                            );
+                            help_line(
+                                ui,
                                 "Ассоциации видеофайлов — добавляет плеер в «Открыть с помощью».",
                             );
                         });
@@ -1275,6 +1446,7 @@ impl PlayerApp {
                                 ui,
                                 "--autostart / --no-autostart — включить или выключить автозапуск.",
                             );
+                            help_line(ui, "--kiosk — запустить сразу в режиме киоска.");
                         });
 
                         help_card(ui, "Где лежат настройки", |ui| {
@@ -1373,14 +1545,17 @@ impl PlayerApp {
         if !painted {
             let mut action = WelcomeAction::None;
             let icons = &self.icons;
-            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
-                match &snap.info {
-                    Some(info) if info.width == 0 => audio_screen(ui, info, snap, icons),
-                    _ => {
-                        action = welcome_screen(ui, &self.ffmpeg_info, snap, icons);
+            let show_audio = matches!(&snap.info, Some(info) if info.width == 0);
+            if !self.kiosk || show_audio {
+                ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+                    match &snap.info {
+                        Some(info) if info.width == 0 => audio_screen(ui, info, snap, icons),
+                        _ => {
+                            action = welcome_screen(ui, &self.ffmpeg_info, snap, icons);
+                        }
                     }
-                }
-            });
+                });
+            }
             match action {
                 WelcomeAction::OpenFile => self.open_file_dialog(),
                 WelcomeAction::OpenFolder => self.open_folder_dialog(),
@@ -1388,16 +1563,18 @@ impl PlayerApp {
             }
         }
 
-        if response.double_clicked() {
-            self.pending_pause_click = None;
-            self.toggle_fullscreen(ui.ctx());
-        } else if response.clicked() && snap.info.is_some() {
-            // Delay the pause so the first click of a double click does not
-            // toggle playback before entering fullscreen.
-            self.pending_pause_click = Some(Instant::now());
+        if !self.kiosk {
+            if response.double_clicked() {
+                self.pending_pause_click = None;
+                self.toggle_fullscreen(ui.ctx());
+            } else if response.clicked() && snap.info.is_some() {
+                // Delay the pause so the first click of a double click does not
+                // toggle playback before entering fullscreen.
+                self.pending_pause_click = Some(Instant::now());
+            }
         }
 
-        if snap.ended && snap.info.is_some() && self.repeat == RepeatMode::Off {
+        if !self.kiosk && snap.ended && snap.info.is_some() && self.repeat == RepeatMode::Off {
             let center = rect.center();
             painter.rect_filled(rect, 0.0, Color32::from_black_alpha(155));
             let card = egui::Rect::from_center_size(center, egui::vec2(390.0, 200.0));
@@ -1758,17 +1935,31 @@ impl eframe::App for PlayerApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.apply_window_style(frame);
+        if self.kiosk {
+            filter_kiosk_input(&ctx);
+        }
         if self.pending_fullscreen {
             self.pending_fullscreen = false;
-            self.enter_fullscreen(&ctx);
+            if self.kiosk {
+                self.enter_kiosk(&ctx);
+            } else {
+                self.enter_fullscreen(&ctx);
+            }
         }
         if self.reenter_fullscreen {
             self.reenter_fullscreen = false;
-            self.enter_fullscreen(&ctx);
+            if self.kiosk {
+                self.enforce_kiosk(&ctx);
+            } else {
+                self.enter_fullscreen(&ctx);
+            }
         }
         self.update_texture(&ctx);
         let snap = self.player.snapshot();
         self.process_input(&ctx, &snap);
+        if self.kiosk {
+            self.enforce_kiosk(&ctx);
+        }
         self.poll_ipc(&ctx);
         self.poll_tray(&ctx, &snap);
         self.handle_end(&snap);
@@ -1787,7 +1978,7 @@ impl eframe::App for PlayerApp {
             }
         }
 
-        if self.show_playlist && !self.fullscreen {
+        if self.show_playlist && !self.fullscreen && !self.kiosk {
             egui::Panel::right("playlist")
                 .resizable(true)
                 .default_size(280.0)
@@ -1810,7 +2001,7 @@ impl eframe::App for PlayerApp {
                 });
         }
 
-        if self.controls_visible {
+        if self.controls_visible && !self.kiosk {
             egui::Panel::bottom("controls")
                 .frame(egui::Frame::NONE.fill(BG).inner_margin(egui::Margin {
                     left: 12,
@@ -1825,15 +2016,18 @@ impl eframe::App for PlayerApp {
             .frame(egui::Frame::NONE.fill(BG_DEEP))
             .show(ui, |ui| self.video_area(ui, &snap));
 
-        self.settings_window(&ctx);
-        self.help_window(&ctx);
+        if !self.kiosk {
+            self.settings_window(&ctx);
+            self.help_window(&ctx);
+        }
 
         self.capture_window_geometry(&ctx);
         self.handle_close_request(&ctx);
         self.sync_tray(&snap);
         self.maybe_autosave(&ctx);
 
-        if let Some(at) = self.pending_pause_click
+        if !self.kiosk
+            && let Some(at) = self.pending_pause_click
             && at.elapsed() >= Duration::from_millis(300)
         {
             self.pending_pause_click = None;
@@ -1859,6 +2053,23 @@ impl eframe::App for PlayerApp {
         };
         ctx.request_repaint_after(repaint);
     }
+}
+
+fn filter_kiosk_input(ctx: &egui::Context) {
+    ctx.input_mut(|input| {
+        input.events.retain(|event| {
+            !matches!(
+                event,
+                egui::Event::PointerMoved(_)
+                    | egui::Event::PointerButton { .. }
+                    | egui::Event::PointerGone
+                    | egui::Event::MouseWheel { .. }
+                    | egui::Event::Zoom(_)
+                    | egui::Event::Touch { .. }
+                    | egui::Event::Rotate(_)
+            )
+        });
+    });
 }
 
 fn is_media(path: &Path) -> bool {

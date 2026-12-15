@@ -17,6 +17,9 @@ All notable changes to this project.
   last folder, window position and client size.
 - Fallback single-instance detection via the process list.
 - New application, tray (playing and paused) and UI icons; unified green palette.
+- Kiosk mode (`--kiosk` or settings): fullscreen video with no controls, mouse,
+  touch and drag-and-drop disabled, Windows hot corners blocked, exit only via
+  `Esc`.
 - GitHub CI/release workflows (repository preparation).
 
 ### Changed

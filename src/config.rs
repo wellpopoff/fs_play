@@ -11,7 +11,7 @@ const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const RUN_VALUE: &str = "fs_play";
 const LEGACY_RUN_VALUE: &str = "RustPlayer";
 /// Bumped when defaults change and older settings files must be migrated.
-const SETTINGS_VERSION: u32 = 2;
+const SETTINGS_VERSION: u32 = 3;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(default)]
@@ -26,6 +26,7 @@ pub struct Settings {
     pub autostart: bool,
     pub hardware_decoding: bool,
     pub start_fullscreen: bool,
+    pub kiosk_mode: bool,
     pub fullscreen_monitor: Option<String>,
     pub last_folder: Option<String>,
     pub show_playlist: bool,
@@ -45,6 +46,7 @@ impl Default for Settings {
             autostart: false,
             hardware_decoding: true,
             start_fullscreen: true,
+            kiosk_mode: false,
             fullscreen_monitor: None,
             last_folder: None,
             show_playlist: false,
@@ -182,4 +184,43 @@ pub fn set_autostart(enabled: bool) -> bool {
 fn autostart_command() -> Option<String> {
     let exe = exe_path()?;
     Some(format!("\"{}\"", exe.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_settings_without_kiosk_mode_default_to_false() {
+        let json = r##"{
+            "settings_version": 2,
+            "volume": 0.5,
+            "muted": false,
+            "repeat": "all",
+            "shuffle": false,
+            "close_to_tray": true,
+            "autostart": false,
+            "hardware_decoding": true,
+            "start_fullscreen": false,
+            "fullscreen_monitor": null,
+            "last_folder": null,
+            "show_playlist": false,
+            "window_size": null,
+            "window_pos": null
+        }"##;
+        let settings: Settings = serde_json::from_str(json).expect("valid settings");
+        assert!(!settings.kiosk_mode);
+        assert_eq!(settings.settings_version, 2);
+    }
+
+    #[test]
+    fn kiosk_mode_roundtrips() {
+        let settings = Settings {
+            kiosk_mode: true,
+            ..Settings::default()
+        };
+        let json = serde_json::to_string(&settings).expect("serialize");
+        let restored: Settings = serde_json::from_str(&json).expect("deserialize");
+        assert!(restored.kiosk_mode);
+    }
 }

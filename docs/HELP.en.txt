@@ -34,6 +34,14 @@ the transport bar and cursor appear when you move the mouse or press keys and hi
 again. Settings → “Monitor for fullscreen” selects the monitor; “System (default)”
 uses the monitor where the window is.
 
+## Kiosk mode
+
+Enabled by “Kiosk mode” in settings or by the --kiosk flag. The player runs
+fullscreen with the control dock, playlist, cursor and tray icon hidden. Mouse,
+touch and drag-and-drop do not control playback; playback keys still work and Esc
+leaves the mode. Close requests and Alt+F4 are ignored; the cursor is clipped
+inside the monitor edges so Windows hot corners do not trigger.
+
 ## Playlist and repeat
 
 Open a file (Ctrl+O), a folder, or drag files/folders into the window. Repeat modes:
@@ -48,7 +56,7 @@ forwards its file or shows the window and exits.
 ## Settings
 
 Close to tray, autostart with Windows, hardware decoding, start in fullscreen,
-fullscreen monitor, file associations. Settings are stored in
+fullscreen monitor, kiosk mode, file associations. Settings are stored in
 %APPDATA%\fs_play\settings.json and saved automatically.
 
 ## Command line
@@ -56,6 +64,7 @@ fullscreen monitor, file associations. Settings are stored in
 fs_play.exe "D:\video.mkv"
 fs_play.exe --register / --unregister
 fs_play.exe --autostart / --no-autostart
+fs_play.exe --kiosk "D:\video.mkv"
 
 ## Troubleshooting
 

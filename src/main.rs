@@ -26,11 +26,14 @@ fn main() -> anyhow::Result<()> {
         log::info!("requested file: {}", path.display());
     }
 
-    let settings = config::Settings::load();
+    let mut settings = config::Settings::load();
     platform::associations::cleanup_legacy();
     config::cleanup_legacy_autostart();
 
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|arg| arg == "--kiosk") {
+        settings.kiosk_mode = true;
+    }
     if args.iter().any(|arg| arg == "--register") {
         match platform::associations::register() {
             Ok(()) => log::info!("file associations registered"),
