@@ -1,5 +1,5 @@
 #define AppName "fs_play"
-#define AppVersion "0.2.0"
+#define AppVersion "0.3.0"
 #define AppPublisher "fs_play"
 #define AppExe "fs_play.exe"
 

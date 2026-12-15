@@ -77,4 +77,4 @@ fs_play.exe --kiosk "D:\video.mkv"
 
 Code: MIT. FFmpeg: LGPL 2.1+ shared libraries (LICENSE-FFmpeg.txt next to the exe).
 
-fs_play 0.2.0 · FFmpeg 9.1 (LGPL shared) · Windows 10/11 x64
+fs_play 0.3.0 · FFmpeg 9.1 (LGPL shared) · Windows 10/11 x64

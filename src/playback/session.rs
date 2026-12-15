@@ -364,7 +364,9 @@ impl Session {
         };
 
         self.input.clear_eof();
-        self.input.seek(target_ms * 1000, ..)?;
+        // FFmpeg seeks on the absolute timeline; add the stream start offset
+        // (same convention as ffplay) so files with a nonzero start_time work.
+        self.input.seek((self.start_ms + target_ms) * 1000, ..)?;
         self.decoder.flush();
         self.next = None;
         self.input_eof = false;

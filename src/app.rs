@@ -11,8 +11,8 @@ use crate::platform::tray::{Tray, TrayAction};
 use crate::platform::window::{self, MonitorInfo};
 use crate::playback::{FrameData, Player, Snapshot};
 use crate::ui::theme::{
-    self, ACCENT, ACCENT_LIGHT, ACCENT_TINT, BG, BG_DEEP, BORDER, DANGER, ON_ACCENT, SUCCESS,
-    SURFACE, SURFACE_2, TEXT, TEXT_DIM, TEXT_FAINT, body_font, heading_font, mono_font,
+    self, ACCENT, ACCENT_LIGHT, ACCENT_STRONG, ACCENT_TINT, BG, BG_DEEP, BORDER, DANGER, ON_ACCENT,
+    SUCCESS, SURFACE, SURFACE_2, TEXT, TEXT_DIM, TEXT_FAINT, body_font, heading_font, mono_font,
 };
 use crate::ui::widgets::{
     badge, card_frame, chip_button, glass_frame, icon_button, key_cap, modal_frame, primary_button,
@@ -340,6 +340,7 @@ impl PlayerApp {
         self.texture_size = [0, 0];
         self.texture = None;
         self.pending_pause_click = None;
+        self.seek_drag = None;
         if let Some(yuv) = &mut self.yuv {
             yuv.reset();
         }
@@ -630,7 +631,7 @@ impl PlayerApp {
     }
 
     fn capture_window_geometry(&mut self, ctx: &egui::Context) {
-        if self.fullscreen {
+        if self.fullscreen || self.restore_at.is_some() {
             return;
         }
         let (Some(outer), Some(inner)) =
@@ -657,6 +658,7 @@ impl PlayerApp {
 
     fn save_settings(&mut self, ctx: &egui::Context) {
         if !self.fullscreen
+            && self.restore_at.is_none()
             && let (Some(outer), Some(inner)) =
                 ctx.input(|input| (input.viewport().outer_rect, input.viewport().inner_rect))
         {
@@ -1558,7 +1560,9 @@ impl PlayerApp {
             if !self.kiosk || show_audio {
                 ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
                     match &snap.info {
-                        Some(info) if info.width == 0 => audio_screen(ui, info, snap, icons),
+                        Some(info) if info.width == 0 => {
+                            audio_screen(ui, info, snap, icons, self.kiosk)
+                        }
                         _ => {
                             action = welcome_screen(ui, &self.ffmpeg_info, snap, icons);
                         }
@@ -1622,8 +1626,8 @@ impl PlayerApp {
                         egui::Image::new((self.icons.replay.id(), egui::vec2(16.0, 16.0))),
                         "Смотреть снова",
                     )
-                    .fill(ACCENT)
-                    .stroke(egui::Stroke::new(1.0, ACCENT_LIGHT)),
+                    .fill(ACCENT_STRONG)
+                    .stroke(egui::Stroke::new(1.0, ACCENT)),
                 )
                 .clicked()
             {
@@ -2122,6 +2126,7 @@ fn audio_screen(
     info: &crate::playback::MediaInfo,
     snap: &Snapshot,
     icons: &UiIcons,
+    kiosk: bool,
 ) {
     ui.vertical_centered(|ui| {
         ui.add_space((ui.available_height() - 360.0).max(16.0) * 0.42);
@@ -2185,12 +2190,15 @@ fn audio_screen(
                             ui.add_space(16.0);
                             ui.separator();
                             ui.add_space(10.0);
+                            let hint = if kiosk {
+                                "Пробел — пуск/пауза · ←/→ — ±5 с · Esc — выход из киоска"
+                            } else {
+                                "Пробел — пуск/пауза · ←/→ — ±5 с · F — полноэкранный режим"
+                            };
                             ui.label(
-                                egui::RichText::new(
-                                    "Пробел — пуск/пауза · ←/→ — ±5 с · F — полноэкранный режим",
-                                )
-                                .font(body_font(11.5))
-                                .color(TEXT_FAINT),
+                                egui::RichText::new(hint)
+                                    .font(body_font(11.5))
+                                    .color(TEXT_FAINT),
                             );
                         });
                     });

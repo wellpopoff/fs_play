@@ -2,7 +2,7 @@
 
 All notable changes to this project.
 
-## [0.2.0] — 2026-12-14
+## [0.3.0] — 2026-12-15
 
 ### Added
 
@@ -50,6 +50,16 @@ All notable changes to this project.
   video/audio frame buffers were not checked for sufficient length.
 - The cursor is now reliably hidden in kiosk mode, even while the mouse moves,
   and shown again after leaving with `Esc`.
+- A new file always starts playback from the beginning; a stale seek-drag position
+  is no longer carried over to another file.
+- Window geometry is not captured during the fullscreen-exit transition.
+- Audio is paused as well when video playback fails.
+- Seeking accounts for the stream `start_time` (files with a nonzero start, e.g. TS).
+- The “Watch again” button now has sufficient contrast.
+- Settings are saved atomically; a crash mid-write cannot corrupt the file.
+- Forwarding a path from a second instance is no longer truncated at 4096 bytes.
+- FFmpeg DLL copying compares modification time, not only size.
+- Clicking the settings scrollbar no longer toggles options accidentally.
 
 ## [0.1.0] — 2026-12-14
 

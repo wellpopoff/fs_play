@@ -268,7 +268,9 @@ fn ev(a: f32, b: f32, t: f32) -> f32 {
 }
 
 pub fn toggle_row(ui: &mut Ui, title: &str, subtitle: &str, value: &mut bool) -> bool {
-    let width = ui.available_width();
+    // Leave a strip on the right for the floating scrollbar so clicking the
+    // scrollbar does not accidentally toggle the setting.
+    let width = (ui.available_width() - 8.0).max(120.0);
     let height = if subtitle.is_empty() { 32.0 } else { 44.0 };
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, height), Sense::click());
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);

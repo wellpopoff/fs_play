@@ -44,7 +44,7 @@ If you move the project to a new GitHub repository or organization:
 
 ```powershell
 gh repo create <owner>/fs_play --public --source . --remote origin --push
-git push origin v0.2.0
+git push origin v0.3.0
 ```
 
 Without GitHub CLI: create an empty repository in the GitHub web interface, then
@@ -52,7 +52,7 @@ Without GitHub CLI: create an empty repository in the GitHub web interface, then
 ```powershell
 git remote add origin https://github.com/<owner>/fs_play.git
 git push -u origin main
-git push origin v0.2.0
+git push origin v0.3.0
 ```
 
 ## What is not published

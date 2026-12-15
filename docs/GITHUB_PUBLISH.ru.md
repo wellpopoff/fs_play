@@ -45,7 +45,7 @@ Workflow `Release` (`.github/workflows/release.yml`) собирает portable-�
 
 ```powershell
 gh repo create <owner>/fs_play --public --source . --remote origin --push
-git push origin v0.2.0
+git push origin v0.3.0
 ```
 
 Без GitHub CLI создайте пустой репозиторий в веб-интерфейсе GitHub, а затем
@@ -54,7 +54,7 @@ git push origin v0.2.0
 ```powershell
 git remote add origin https://github.com/<owner>/fs_play.git
 git push -u origin main
-git push origin v0.2.0
+git push origin v0.3.0
 ```
 
 ## Что не публикуется

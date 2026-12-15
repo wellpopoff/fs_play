@@ -39,6 +39,7 @@ pub struct AudioShared {
     volume_bits: AtomicU32,
     available: AtomicBool,
     finished: AtomicBool,
+    pause_requested: AtomicBool,
 }
 
 impl AudioShared {
@@ -49,7 +50,17 @@ impl AudioShared {
             volume_bits: AtomicU32::new(0.8f32.to_bits()),
             available: AtomicBool::new(false),
             finished: AtomicBool::new(false),
+            pause_requested: AtomicBool::new(false),
         }
+    }
+
+    /// Ask the audio thread to pause (used when video playback fails).
+    pub fn request_pause(&self) {
+        self.pause_requested.store(true, Ordering::Relaxed);
+    }
+
+    fn take_pause_request(&self) -> bool {
+        self.pause_requested.swap(false, Ordering::Relaxed)
     }
 
     /// Master clock position in milliseconds, or `None` when audio is idle.
@@ -262,7 +273,9 @@ impl Track {
     fn seek(&mut self, seconds: f64, sink: &Sink) -> Result<(), ffmpeg::Error> {
         let target_ms = (seconds.max(0.0) * 1000.0) as i64;
         self.input.clear_eof();
-        self.input.seek(target_ms * 1000, ..)?;
+        // FFmpeg seeks on the absolute timeline; add the stream start offset
+        // (same convention as ffplay) so files with a nonzero start_time work.
+        self.input.seek((self.start_ms + target_ms) * 1000, ..)?;
         self.decoder.flush();
         self.input_eof = false;
         self.eof_sent = false;
@@ -522,6 +535,7 @@ fn audio_thread(rx: Receiver<AudioCommand>, shared: Arc<AudioShared>, sink: Arc<
                     sink.playing.store(false, Ordering::Relaxed);
                     shared.playing.store(false, Ordering::Relaxed);
                     shared.finished.store(false, Ordering::Relaxed);
+                    shared.pause_requested.store(false, Ordering::Relaxed);
                     track = Track::open(&path, &sink);
                     let available = track.is_some();
                     shared.available.store(available, Ordering::Relaxed);
@@ -530,6 +544,7 @@ fn audio_thread(rx: Receiver<AudioCommand>, shared: Arc<AudioShared>, sink: Arc<
                     shared.position_ms.store(0, Ordering::Relaxed);
                 }
                 Ok(AudioCommand::Play) => {
+                    shared.pause_requested.store(false, Ordering::Relaxed);
                     sink.playing.store(true, Ordering::Relaxed);
                     shared.playing.store(true, Ordering::Relaxed);
                 }
@@ -562,6 +577,11 @@ fn audio_thread(rx: Receiver<AudioCommand>, shared: Arc<AudioShared>, sink: Arc<
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => return,
             }
+        }
+
+        if shared.take_pause_request() {
+            sink.playing.store(false, Ordering::Relaxed);
+            shared.playing.store(false, Ordering::Relaxed);
         }
 
         if let Some(track) = track.as_mut() {

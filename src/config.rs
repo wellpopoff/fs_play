@@ -125,8 +125,16 @@ impl Settings {
         }
         match serde_json::to_string_pretty(self) {
             Ok(text) => {
-                if let Err(err) = fs::write(&path, text) {
-                    log::warn!("cannot save {}: {err}", path.display());
+                // Write atomically: a crash mid-write must not corrupt the
+                // existing settings file.
+                let tmp = path.with_extension("json.tmp");
+                if let Err(err) = fs::write(&tmp, text) {
+                    log::warn!("cannot write {}: {err}", tmp.display());
+                    return;
+                }
+                if let Err(err) = fs::rename(&tmp, &path) {
+                    log::warn!("cannot replace {}: {err}", path.display());
+                    let _ = fs::remove_file(&tmp);
                 }
             }
             Err(err) => log::warn!("cannot serialize settings: {err}"),

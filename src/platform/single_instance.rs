@@ -173,10 +173,14 @@ fn notify_existing_instance() {
         };
         match handle {
             Ok(handle) => {
+                let bytes = payload.as_bytes();
+                let mut message = Vec::with_capacity(4 + bytes.len());
+                message.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+                message.extend_from_slice(bytes);
                 let mut written = 0u32;
                 unsafe {
                     // SAFETY: valid handle, buffer alive during the call.
-                    let _ = WriteFile(handle, Some(payload.as_bytes()), Some(&mut written), None);
+                    let _ = WriteFile(handle, Some(&message), Some(&mut written), None);
                 }
                 unsafe {
                     // SAFETY: handle from CreateFileW.
@@ -195,6 +199,22 @@ fn notify_existing_instance() {
     }
 }
 
+fn read_pipe_exact(pipe: HANDLE, buffer: &mut [u8]) -> bool {
+    let mut offset = 0usize;
+    while offset < buffer.len() {
+        let mut read = 0u32;
+        let ok = unsafe {
+            // SAFETY: pipe handle and the remaining buffer slice are valid.
+            ReadFile(pipe, Some(&mut buffer[offset..]), Some(&mut read), None).is_ok()
+        };
+        if !ok || read == 0 {
+            return false;
+        }
+        offset += read as usize;
+    }
+    true
+}
+
 fn pipe_server(tx: mpsc::Sender<String>) {
     let name = HSTRING::from(PIPE_NAME);
     loop {
@@ -206,7 +226,7 @@ fn pipe_server(tx: mpsc::Sender<String>) {
                 PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
                 PIPE_UNLIMITED_INSTANCES,
                 0,
-                4096,
+                65536,
                 0,
                 None,
             )
@@ -227,18 +247,19 @@ fn pipe_server(tx: mpsc::Sender<String>) {
             }
         };
         if connected {
-            let mut buffer = [0u8; 4096];
-            let mut read = 0u32;
-            let ok = unsafe {
-                // SAFETY: buffer and out-pointer are valid for the duration.
-                ReadFile(pipe, Some(&mut buffer), Some(&mut read), None).is_ok()
-            };
-            if ok && read > 0 {
-                let text = String::from_utf8_lossy(&buffer[..read as usize])
-                    .trim_end_matches('\0')
-                    .to_string();
-                if !text.is_empty() {
-                    let _ = tx.send(text);
+            let mut header = [0u8; 4];
+            if read_pipe_exact(pipe, &mut header) {
+                let len = u32::from_le_bytes(header) as usize;
+                if len > 0 && len <= 65536 {
+                    let mut buffer = vec![0u8; len];
+                    if read_pipe_exact(pipe, &mut buffer) {
+                        let text = String::from_utf8_lossy(&buffer)
+                            .trim_end_matches('\0')
+                            .to_string();
+                        if !text.is_empty() {
+                            let _ = tx.send(text);
+                        }
+                    }
                 }
             }
         }

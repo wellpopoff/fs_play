@@ -125,8 +125,14 @@ impl Player {
     }
 
     pub fn open(&self, path: PathBuf) {
+        // A new file always starts from the beginning, regardless of the
+        // previous playback position or pause state.
+        self.shared.position_ms.store(0, Ordering::Relaxed);
+        self.shared.ended.store(false, Ordering::Relaxed);
+        self.shared.paused.store(false, Ordering::Relaxed);
         self.audio.open(path.clone());
         let _ = self.tx.send(Command::Open(path));
+        self.seek(0.0);
         self.audio.play();
     }
 
@@ -324,6 +330,7 @@ fn engine(
                         if let Ok(mut slot) = shared.error.lock() {
                             *slot = Some(format!("Ошибка воспроизведения: {err}"));
                         }
+                        audio.request_pause();
                         failed = true;
                     }
                 }

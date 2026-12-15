@@ -49,7 +49,13 @@ fn copy_dlls(bin_dir: &Path, dest_dir: &Path) {
         };
         let dest = dest_dir.join(entry.file_name());
         let up_to_date = fs::metadata(&dest)
-            .map(|m| m.len() == src_meta.len())
+            .map(|m| {
+                m.len() == src_meta.len()
+                    && match (m.modified(), src_meta.modified()) {
+                        (Ok(dst_time), Ok(src_time)) => dst_time >= src_time,
+                        _ => false,
+                    }
+            })
             .unwrap_or(false);
         if !up_to_date && let Err(err) = fs::copy(&path, &dest) {
             println!("cargo:warning=cannot copy {}: {err}", path.display());

@@ -79,4 +79,4 @@ Visual C++ Redistributable не требуется: библиотека вре�
 Код плеера — MIT. FFmpeg — динамические библиотеки LGPL 2.1+ (LICENSE-FFmpeg.txt рядом
 с исполняемым файлом).
 
-fs_play 0.2.0 · FFmpeg 9.1 (LGPL shared) · Windows 10/11 x64
+fs_play 0.3.0 · FFmpeg 9.1 (LGPL shared) · Windows 10/11 x64
