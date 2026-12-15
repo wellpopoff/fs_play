@@ -495,8 +495,14 @@ impl PlayerApp {
             ctx.send_viewport_cmd(egui::ViewportCommand::CursorVisible(true));
         }
         self.last_activity = Instant::now();
-        // Persist the disabled kiosk flag immediately, but let the regular
-        // autosave capture the restored window geometry after winit reports it.
+        // Persist the disabled kiosk flag and playback options immediately, but
+        // let the regular autosave capture the restored window geometry after
+        // winit reports it.
+        self.settings.volume = self.volume;
+        self.settings.muted = self.muted;
+        self.settings.repeat = self.repeat.as_str().to_string();
+        self.settings.shuffle = self.shuffle;
+        self.settings.show_playlist = self.show_playlist;
         self.settings.save();
     }
 

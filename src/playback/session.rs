@@ -157,6 +157,10 @@ impl VideoConverter {
         let height = output.height() as usize;
         let stride = output.stride(0);
         let source = output.data(0);
+        if stride < width * 4 || source.len() < stride * height {
+            log::warn!("RGBA scaler returned a short buffer");
+            return None;
+        }
         let mut rgba = vec![0u8; width * height * 4];
         for row in 0..height {
             let src_start = row * stride;

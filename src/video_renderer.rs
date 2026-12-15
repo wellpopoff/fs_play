@@ -300,14 +300,14 @@ fn write_plane(queue: &wgpu::Queue, plane: &mut Plane, data: &[u8]) {
     let row_bytes = width * bytes_per_pixel(texture.format());
     const ALIGNMENT: u32 = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
     let padded_row = row_bytes.div_ceil(ALIGNMENT) * ALIGNMENT;
+    if data.len() < (row_bytes as usize) * (height as usize) {
+        return;
+    }
 
     let (source, stride): (&[u8], u32) = if padded_row == row_bytes {
         (data, row_bytes)
     } else {
         let required = (padded_row as usize) * (height as usize);
-        if data.len() < (row_bytes as usize) * (height as usize) {
-            return;
-        }
         if plane.staging.len() != required {
             plane.staging.resize(required, 0);
         }

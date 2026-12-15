@@ -372,24 +372,23 @@ impl Track {
 
 fn push_frame_samples(sink: &Sink, frame: &AudioFrame) {
     const F32_SIZE: usize = std::mem::size_of::<f32>();
-    if frame.samples() == 0 {
+    let frames = frame.samples();
+    let channels = frame.channels() as usize;
+    if frames == 0 || channels == 0 {
         return;
     }
     if frame.is_planar() {
-        let channels = frame.channels() as usize;
-        if channels == 0 {
-            return;
-        }
         let planes: Vec<&[f32]> = (0..channels)
             .map(|channel| {
                 let data = frame.data(channel);
-                let count = data.len() / F32_SIZE;
+                // `data()` exposes the whole line (including alignment padding),
+                // so limit it to the actual number of samples in the frame.
+                let count = frames.min(data.len() / F32_SIZE);
                 // SAFETY: f32 accepts any bit pattern and FFmpeg buffers are
                 // 4-byte aligned for f32 sample formats.
                 unsafe { std::slice::from_raw_parts(data.as_ptr() as *const f32, count) }
             })
             .collect();
-        let frames = planes[0].len();
         let mut interleaved = Vec::with_capacity(frames * channels);
         for index in 0..frames {
             for plane in &planes {
@@ -399,7 +398,7 @@ fn push_frame_samples(sink: &Sink, frame: &AudioFrame) {
         sink.push(&interleaved);
     } else {
         let data = frame.data(0);
-        let count = data.len() / F32_SIZE;
+        let count = (frames * channels).min(data.len() / F32_SIZE);
         // SAFETY: see above.
         let samples = unsafe { std::slice::from_raw_parts(data.as_ptr() as *const f32, count) };
         sink.push(samples);

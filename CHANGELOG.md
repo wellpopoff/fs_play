@@ -46,6 +46,8 @@ All notable changes to this project.
 - Audio device rate/channels were hardcoded; planar frames produced silence.
 - Audio after seek started at a keyframe and lost A/V sync.
 - JSON settings with a UTF-8 BOM were ignored.
+- Alignment padding from FFmpeg audio frames could leak into the audio buffer, and
+  video/audio frame buffers were not checked for sufficient length.
 
 ## [0.1.0] — 2026-12-14
 
