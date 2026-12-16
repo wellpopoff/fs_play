@@ -122,6 +122,16 @@ setup and CI details.
 - [Publishing to GitHub](docs/GITHUB_PUBLISH.md)
 - In-app help: `F1`; shipped `HELP.html` / `HELP.txt`.
 
+## AI-assisted development
+
+**Some of the code, documentation, and build scripts were written with the
+help of artificial intelligence** — the OpenCode assistant and large language
+models — under the direction, review, and editing of the project author. AI
+tools were used for drafting code, texts, build instructions, debugging, and
+release materials. The author is responsible for the final code, architectural
+decisions, licensing, and distribution; AI is not credited as, or considered to
+be, an author or copyright holder.
+
 ## License
 
 Source code is licensed under the **MIT License** — see [LICENSE](LICENSE).
