@@ -134,7 +134,12 @@ $buildBat = Join-Path $tmpDir 'build-ffmpeg-x86.bat'
 # Call the MSYS2 make explicitly: a native make from PATH would go through
 # cmd.exe, whose 8191-character limit truncates the long libavutil install
 # recipe (and silently skips the install command).
-$bashCmd = "export PATH=`$PATH:/usr/bin; cd `"$srcMsys`" && ./configure --toolchain=msvc --arch=x86 --target-os=win32 --prefix=`"$prefixMsys`" --enable-shared --disable-static --disable-gpl --disable-doc --disable-programs && /usr/bin/make V=1 -j$jobs && /usr/bin/make INSTALL=/usr/bin/install install"
+# Put the portable MSYS2 tools first: Git for Windows also ships MSYS2
+# coreutils in PATH, and its sed does not strip the symbol addresses produced
+# by dumpbin in compat/windows/makedef (leaving the generated .def empty).
+# mslink locates MSVC's link.exe via the directory of cl, so /usr/bin/link
+# does not shadow it.
+$bashCmd = "export PATH=/usr/bin:`$PATH; cd `"$srcMsys`" && ./configure --toolchain=msvc --arch=x86 --target-os=win32 --prefix=`"$prefixMsys`" --enable-shared --disable-static --disable-gpl --disable-doc --disable-programs && /usr/bin/make -j$jobs && /usr/bin/make INSTALL=/usr/bin/install install"
 $bat = @(
     '@echo off'
     "call `"$vcvars`" amd64_x86"
@@ -147,12 +152,7 @@ $bat = @(
 
 Write-Step 'Building FFmpeg 9.1 x86 (LGPL shared)'
 & cmd.exe /c $buildBat
-if ($LASTEXITCODE -ne 0) {
-    $buildExit = $LASTEXITCODE
-    $diag = 'cd "{0}" && echo "--- tools ---" && for t in make sh cl link lib dumpbin ar nm; do echo "$t=$(command -v $t)"; done && echo "--- make version ---" && /usr/bin/make --version | head -n 1 && echo "--- path ---" && echo "$PATH" && echo "--- config ---" && grep -E "^(AR|NM|LD|CC|LDFLAGS|SLIB_CREATE_DEF_CMD|EXTERN_PREFIX)=" ffbuild/config.mak && echo "--- env ---" && env | grep -E "^(AR|NM|CC|LD|LIB|INCLUDE|MSYS)" && echo "--- defs/libs ---" && wc -l libavutil/libavutil.ver libavutil/avutil-61.def 2>&1 && head -n 10 libavutil/avutil-61.def 2>&1 && ls -l libavutil/avutil.lib libavutil/avutil-61.dll libavutil/avutil.dll 2>&1' -f $srcMsys
-    & $msysBash -c $diag
-    throw "FFmpeg x86 build failed with exit code $buildExit"
-}
+if ($LASTEXITCODE -ne 0) { throw "FFmpeg x86 build failed with exit code $LASTEXITCODE" }
 
 if (-not (Test-FfmpegSdk)) {
     throw "FFmpeg x86 build did not install a complete SDK into $ffmpegDir"
