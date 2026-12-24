@@ -21,12 +21,12 @@ jobs:
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
 
-      - name: Cache FFmpeg x86 SDK
-        uses: actions/cache@v4
+      - name: Restore FFmpeg x86 SDK
+        id: ffmpeg-x86-cache
+        uses: actions/cache/restore@v4
         with:
           path: tools/ffmpeg-x86
           key: ffmpeg-x86-${{ runner.os }}-9.1-lgpl-shared-v2
-          save-always: true
 
       - name: Build release package (x64)
         shell: pwsh
@@ -35,6 +35,13 @@ jobs:
       - name: Build release package (x86)
         shell: pwsh
         run: ./scripts/build.ps1 -Arch x86 -Release -Package
+
+      - name: Save FFmpeg x86 SDK
+        if: always() && steps.ffmpeg-x86-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: tools/ffmpeg-x86
+          key: ffmpeg-x86-${{ runner.os }}-9.1-lgpl-shared-v2
 
       - name: Format check
         run: cargo fmt --all -- --check

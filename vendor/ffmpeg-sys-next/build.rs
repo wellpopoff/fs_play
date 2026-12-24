@@ -907,18 +907,25 @@ fn check_features(
         .get_compiler()
         .to_command();
 
-    for dir in include_paths {
+    for dir in &include_paths {
         // Use the MSVC-style attached include flag; it works for cl.exe and
         // clang-cl regardless of quoting rules.
         compiler.arg(format!("/I{}", dir.to_string_lossy()));
     }
     let mut check_cmd = compiler;
+    if let Some(first) = include_paths.first() {
+        let probe = first.join("libavutil").join("avutil.h");
+        eprintln!(
+            "ffmpeg-sys-next check include: {} (header exists: {})",
+            probe.display(),
+            probe.exists()
+        );
+    }
     check_cmd
         .current_dir(&out_dir)
         .arg("-o")
         .arg(&executable)
         .arg("check.c");
-    eprintln!("ffmpeg-sys-next check command: {check_cmd:?}");
     if !check_cmd.status().expect("Command failed").success() {
         panic!("Compile failed");
     }

@@ -96,6 +96,10 @@ function Ensure-LibClang {
 
 Ensure-FFmpeg
 Ensure-LibClang
+if ($isX86) {
+    $probe = Join-Path $ffmpegDir 'include\libavutil\avutil.h'
+    Write-Step "FFmpeg x86 header probe: $probe exists=$(Test-Path $probe)"
+}
 $env:FFMPEG_DIR = $ffmpegDir
 $env:LIBCLANG_PATH = Join-Path $sessionDir 'tools\libclang\clang\native'
 
