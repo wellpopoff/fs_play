@@ -20,6 +20,9 @@ All notable changes to this project.
 - Kiosk mode (`--kiosk` or settings): fullscreen video with no controls, mouse,
   touch and drag-and-drop disabled, Windows hot corners blocked, exit only via
   `Esc`.
+- 32-bit (x86) build: `fs_play-Setup-x86.exe` installer and
+  `fs_play-portable-x86.zip` portable archive; FFmpeg 9.1 x86 LGPL shared is built
+  from source.
 - GitHub CI/release workflows (repository preparation).
 
 ### Changed

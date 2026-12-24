@@ -54,12 +54,15 @@ English documentation: [README.md](README.md) · [docs/USER_GUIDE.md](docs/USER_
 
 Скачайте нужный файл в разделе [Releases](https://github.com/wellpopoff/fs_play/releases):
 
-- `fs_play-Setup-x64.exe` — установщик с ассоциациями файлов, возможностью
-  автозапуска и ярлыком справки. Visual C++ Redistributable не требуется.
-- `fs_play-portable-x64.zip` — распакуйте архив и запустите `fs_play.exe`.
+- `fs_play-Setup-x64.exe` / `fs_play-portable-x64.zip` — 64-битная версия
+  (рекомендуется для Windows 10/11 x64).
+- `fs_play-Setup-x86.exe` / `fs_play-portable-x86.zip` — 32-битная версия для
+  Windows x86 и 32-битных приложений.
 
-Требуется Windows 10 или 11 (x64). Файл не подписан, поэтому SmartScreen может
-показать предупреждение: выберите «Подробнее» → «Выполнить в любом случае».
+Установщик добавляет ассоциации файлов, автозапуск и ярлык справки. Visual C++
+Redistributable не требуется. Требуется Windows 10 или 11 (x64 или x86). Файл не
+подписан, поэтому SmartScreen может показать предупреждение: выберите
+«Подробнее» → «Выполнить в любом случае».
 
 ## Быстрый старт
 
@@ -111,10 +114,13 @@ libclang), доступ в интернет при первой сборке. In
 .\scripts\build.ps1                    # отладочная сборка
 .\scripts\build.ps1 -Release           # release-сборка + dist\fs_play
 .\scripts\build.ps1 -Release -Package  # release-сборка + portable-архив
+.\scripts\build.ps1 -Arch x86 -Release -Package  # 32-битная сборка
 ```
 
-Скрипт скачивает FFmpeg 9.1 LGPL shared (сборка BtbN) в `tools\ffmpeg` и
-устанавливает libclang в `tools\libclang`. Ручная настройка и описание CI
+Скрипт скачивает FFmpeg 9.1 LGPL shared (сборка BtbN) в `tools\ffmpeg` для x64,
+а для x86 собирает 32-битный FFmpeg 9.1 из исходников в `tools\ffmpeg-x86`
+(нужны MSVC x86 и портативный MSYS2 — скрипт `scripts\build-ffmpeg-x86.ps1`).
+libclang устанавливается в `tools\libclang`. Ручная настройка и описание CI
 приведены в [docs/BUILDING.ru.md](docs/BUILDING.ru.md).
 
 ## Документация

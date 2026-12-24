@@ -3,8 +3,18 @@
 #define AppPublisher "fs_play"
 #define AppExe "fs_play.exe"
 
+#ifdef AppX86
+#define AppId "{{6F3C1E52-6B7A-4C4E-9A2D-2D8D2F0A1B88}"
+#define SetupName "fs_play-Setup-x86"
+#define DistDir "..\dist\fs_play-x86"
+#else
+#define AppId "{{6F3C1E52-6B7A-4C4E-9A2D-2D8D2F0A1B77}"
+#define SetupName "fs_play-Setup-x64"
+#define DistDir "..\dist\fs_play"
+#endif
+
 [Setup]
-AppId={{6F3C1E52-6B7A-4C4E-9A2D-2D8D2F0A1B77}
+AppId={#AppId}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
@@ -12,15 +22,19 @@ DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 OutputDir=..\dist
-OutputBaseFilename=fs_play-Setup-x64
+OutputBaseFilename={#SetupName}
 SetupIconFile=..\assets\fs_play.ico
 UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 InfoBeforeFile=..\docs\HELP.txt
+#ifdef AppX86
+ArchitecturesAllowed=x86compatible
+#else
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+#endif
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 LanguageDetectionMethod=uilanguage
@@ -35,7 +49,7 @@ Name: "associate"; Description: "Связать видеофайлы с fs_play 
 Name: "autostart"; Description: "Запускать fs_play вместе с Windows"; GroupDescription: "Интеграция:"; Flags: unchecked
 
 [Files]
-Source: "..\dist\fs_play\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#DistDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"

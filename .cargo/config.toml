@@ -7,3 +7,7 @@ LIBCLANG_PATH = { value = "tools/libclang/clang/native", relative = true }
 [target.x86_64-pc-windows-msvc]
 # Static CRT: the shipped exe must not require VCRUNTIME140.dll / VC++ Redistributable.
 rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.i686-pc-windows-msvc]
+# Static CRT for the 32-bit build as well.
+rustflags = ["-C", "target-feature=+crt-static"]

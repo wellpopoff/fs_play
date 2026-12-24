@@ -53,6 +53,11 @@ log = "0.4"
 env_logger = "0.11"
 rfd = "0.18"
 
+[patch.crates-io]
+# Local copy with a pointer-size-aware Vulkan struct assertion so the 32-bit
+# MSVC target can generate bindings.
+ffmpeg-sys-next = { path = "vendor/ffmpeg-sys-next" }
+
 [profile.release]
 opt-level = 3
 lto = "thin"

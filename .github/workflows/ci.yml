@@ -16,26 +16,58 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+          targets: i686-pc-windows-msvc
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
 
-      - name: Build release package
+      - name: Cache FFmpeg x86 SDK
+        uses: actions/cache@v4
+        with:
+          path: tools/ffmpeg-x86
+          key: ffmpeg-x86-${{ runner.os }}-9.1-lgpl-shared-v1
+
+      - name: Build release package (x64)
         shell: pwsh
         run: ./scripts/build.ps1 -Release -Package
+
+      - name: Build release package (x86)
+        shell: pwsh
+        run: ./scripts/build.ps1 -Arch x86 -Release -Package
 
       - name: Format check
         run: cargo fmt --all -- --check
 
-      - name: Clippy
+      - name: Clippy (x64)
         run: cargo clippy --all-targets -- -D warnings
 
-      - name: Tests
+      - name: Tests (x64)
         run: cargo test --release
 
-      - name: Upload portable package
+      - name: Clippy (x86)
+        shell: pwsh
+        run: |
+          $env:FFMPEG_DIR = "$PWD\tools\ffmpeg-x86"
+          $env:LIBCLANG_PATH = "$PWD\tools\libclang\clang\native"
+          cargo clippy --target i686-pc-windows-msvc --all-targets -- -D warnings
+
+      - name: Tests (x86)
+        shell: pwsh
+        run: |
+          $env:FFMPEG_DIR = "$PWD\tools\ffmpeg-x86"
+          $env:LIBCLANG_PATH = "$PWD\tools\libclang\clang\native"
+          cargo test --release --target i686-pc-windows-msvc
+
+      - name: Upload portable package (x64)
         uses: actions/upload-artifact@v7
         with:
           name: fs_play-portable-x64
           path: dist/fs_play-portable-x64.zip
+          if-no-files-found: error
+
+      - name: Upload portable package (x86)
+        uses: actions/upload-artifact@v7
+        with:
+          name: fs_play-portable-x86
+          path: dist/fs_play-portable-x86.zip
           if-no-files-found: error

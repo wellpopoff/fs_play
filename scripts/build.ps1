@@ -1,15 +1,20 @@
 # Build/run helper for the Rust player.
 #
-#   .\scripts\build.ps1              # debug build (target/debug/fs_play.exe)
-#   .\scripts\build.ps1 -Release     # release build + portable folder in dist/
+#   .\scripts\build.ps1                     # debug x64 build (target/debug/fs_play.exe)
+#   .\scripts\build.ps1 -Release            # release x64 build + portable folder in dist/
 #   .\scripts\build.ps1 -Release -Package
-#                                    # also produce dist\fs_play-portable-x64.zip
+#                                           # also produce dist\fs_play-portable-x64.zip
+#   .\scripts\build.ps1 -Arch x86 -Release -Package
+#                                           # 32-bit build: dist\fs_play-x86, portable-x86.zip
 #
-# On the first run the script downloads the BtbN FFmpeg 9.1 LGPL shared build
-# into <session>\tools\ffmpeg (headers, import libraries and DLLs).
+# For x64 the script downloads the BtbN FFmpeg 9.1 LGPL shared build into
+# tools\ffmpeg. For x86 it builds FFmpeg 9.1 from source into tools\ffmpeg-x86
+# (see scripts\build-ffmpeg-x86.ps1).
 
 [CmdletBinding()]
 param(
+    [ValidateSet('x64', 'x86')]
+    [string]$Arch = 'x64',
     [switch]$Release,
     [switch]$Package
 )
@@ -18,7 +23,10 @@ $ErrorActionPreference = 'Stop'
 
 $projectDir = Split-Path -Parent $PSScriptRoot          # repository root
 $sessionDir = $projectDir
-$ffmpegDir = Join-Path $sessionDir 'tools\ffmpeg'
+$isX86 = $Arch -eq 'x86'
+$targetTriple = if ($isX86) { 'i686-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }
+$ffmpegSubdir = if ($isX86) { 'tools\ffmpeg-x86' } else { 'tools\ffmpeg' }
+$ffmpegDir = Join-Path $sessionDir $ffmpegSubdir
 $tmpDir = Join-Path $sessionDir 'tmp'
 $distDir = Join-Path $sessionDir 'dist'
 $ffmpegUrl = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip'
@@ -34,11 +42,18 @@ function Ensure-FFmpeg {
         return
     }
 
+    if ($isX86) {
+        & (Join-Path $PSScriptRoot 'build-ffmpeg-x86.ps1')
+        if (-not (Test-Path $header)) { throw 'FFmpeg x86 SDK was not created' }
+        return
+    }
+
     New-Item -ItemType Directory -Force -Path $tmpDir, $ffmpegDir | Out-Null
     $zip = Join-Path $tmpDir 'ffmpeg-lgpl-shared.zip'
     if (-not (Test-Path $zip)) {
         Write-Step "Downloading FFmpeg LGPL shared build"
         curl.exe -L --retry 3 -o $zip $ffmpegUrl
+        if ($LASTEXITCODE -ne 0) { throw 'cannot download FFmpeg' }
     }
 
     Write-Step "Unpacking FFmpeg into $ffmpegDir"
@@ -71,6 +86,10 @@ $env:LIBCLANG_PATH = Join-Path $sessionDir 'tools\libclang\clang\native'
 
 $cargoArgs = @('build')
 if ($Release) { $cargoArgs += '--release' }
+if ($isX86) {
+    & rustup target add $targetTriple | Out-Null
+    $cargoArgs += @('--target', $targetTriple)
+}
 
 Write-Step "cargo $($cargoArgs -join ' ')"
 Push-Location $projectDir
@@ -83,14 +102,19 @@ finally {
 }
 
 $profile = if ($Release) { 'release' } else { 'debug' }
-$targetDir = Join-Path $projectDir "target\$profile"
+$targetDir = if ($isX86) {
+    Join-Path $projectDir "target\$targetTriple\$profile"
+} else {
+    Join-Path $projectDir "target\$profile"
+}
 $exe = Join-Path $targetDir 'fs_play.exe'
 if (-not (Test-Path $exe)) { throw "executable not found: $exe" }
 
 Write-Step "Binary: $exe"
 
 if ($Release) {
-    $outDir = Join-Path $distDir 'fs_play'
+    $outSubdir = if ($isX86) { 'fs_play-x86' } else { 'fs_play' }
+    $outDir = Join-Path $distDir $outSubdir
     if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $outDir | Out-Null
     Copy-Item $exe $outDir -Force
@@ -117,7 +141,8 @@ if ($Release) {
     Write-Step "Portable folder: $outDir"
 
     if ($Package) {
-        $zipPath = Join-Path $distDir 'fs_play-portable-x64.zip'
+        $zipName = if ($isX86) { 'fs_play-portable-x86.zip' } else { 'fs_play-portable-x64.zip' }
+        $zipPath = Join-Path $distDir $zipName
         Remove-Item $zipPath -ErrorAction SilentlyContinue
         Compress-Archive -Path (Join-Path $outDir '*') -DestinationPath $zipPath
         Write-Step "Archive: $zipPath"

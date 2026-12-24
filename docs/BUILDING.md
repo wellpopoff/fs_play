@@ -2,12 +2,15 @@
 
 ## Requirements
 
-- Windows 10/11 x64
-- Rust stable with the MSVC toolchain (`x86_64-pc-windows-msvc`)
-- Visual Studio Build Tools with “Desktop development with C++” (MSVC linker, Windows SDK)
+- Windows 10/11 (x64 or x86)
+- Rust stable with the MSVC toolchain; for the 32-bit build run
+  `rustup target add i686-pc-windows-msvc`
+- Visual Studio Build Tools with “Desktop development with C++” (MSVC linker,
+  Windows SDK and 32-bit x86 libraries)
 - Python 3 + pip (used to install `libclang.dll` for bindgen)
-- Internet access on the first build (FFmpeg SDK download)
-- Optional: Inno Setup 6 for `fs_play-Setup-x64.exe`
+- Internet access on the first build (FFmpeg SDK download; for x86 also FFmpeg
+  sources and portable MSYS2)
+- Optional: Inno Setup 6 for `fs_play-Setup-x64.exe` and `fs_play-Setup-x86.exe`
 
 ## One-command build
 
@@ -17,16 +20,22 @@ From the repository root:
 .\scripts\build.ps1                 # debug, target\debug\fs_play.exe
 .\scripts\build.ps1 -Release        # release + dist\fs_play
 .\scripts\build.ps1 -Release -Package  # release + dist\fs_play + portable zip
+.\scripts\build.ps1 -Arch x86 -Release -Package  # 32-bit build
 ```
 
 `build.ps1` prepares everything:
 
-1. Downloads FFmpeg 9.1 LGPL shared (BtbN) to `tools\ffmpeg`
-   (`include`, MSVC `.lib`, DLLs, `LICENSE.txt`).
+1. For x64 downloads FFmpeg 9.1 LGPL shared (BtbN) to `tools\ffmpeg`
+   (`include`, MSVC `.lib`, DLLs, `LICENSE.txt`). For x86 builds 32-bit FFmpeg
+   9.1 LGPL shared from source into `tools\ffmpeg-x86` using
+   `scripts\build-ffmpeg-x86.ps1` (portable MSYS2 + MSVC x86; BtbN does not
+   publish win32 builds).
 2. Installs `libclang` into `tools\libclang` with pip (no admin rights).
-3. Sets `FFMPEG_DIR` and `LIBCLANG_PATH` and runs `cargo build`.
+3. Sets `FFMPEG_DIR` and `LIBCLANG_PATH` and runs `cargo build` (with
+   `--target i686-pc-windows-msvc` for x86).
 4. Copies the FFmpeg DLLs next to the executable.
-5. For release: fills `dist\fs_play` with the exe, DLLs, README and help.
+5. For release: fills `dist\fs_play` (x64) or `dist\fs_play-x86` (x86) with the
+   exe, DLLs, README and help.
 
 Run the player: `.\scripts\run.ps1 "D:\video.mkv"`.
 
@@ -42,15 +51,29 @@ Requirements for `ffmpeg-sys-next`: FFmpeg headers and import libraries
 (`FFMPEG_DIR`) and `libclang.dll` (`LIBCLANG_PATH`). The `.cargo/config.toml`
 already points to the `tools/` layout created by `build.ps1`.
 
+Manual 32-bit build:
+
+```powershell
+.\scripts\build-ffmpeg-x86.ps1
+$env:FFMPEG_DIR    = "tools\ffmpeg-x86"
+$env:LIBCLANG_PATH = "tools\libclang\clang\native"
+cargo build --release --target i686-pc-windows-msvc
+```
+
+The repository contains a local copy of `vendor/ffmpeg-sys-next` with the Vulkan
+struct size assertion fixed for 32-bit pointers.
+
 ## Installer
 
 ```powershell
 iscc installer\fs_play.iss
+iscc /DAppX86=1 installer\fs_play.iss
 ```
 
-The script expects `dist\fs_play` to contain the release files and writes
-`dist\fs_play-Setup-x64.exe`. Installer features: shortcuts, optional file
-associations, optional autostart, help page and help shortcut, clean uninstall.
+The first command expects `dist\fs_play` and writes `dist\fs_play-Setup-x64.exe`;
+the second expects `dist\fs_play-x86` and writes `dist\fs_play-Setup-x86.exe`.
+Installer features: shortcuts, optional file associations, optional autostart,
+help page and help shortcut, clean uninstall.
 
 ## Icons
 
@@ -78,9 +101,10 @@ cargo test --release
 
 GitHub Actions workflows:
 
-- `.github/workflows/ci.yml` — format, clippy, build and tests on every push/PR.
-- `.github/workflows/release.yml` — build of the portable package and installer on
-  tags `v*`, attached to the GitHub release.
+- `.github/workflows/ci.yml` — format, clippy, build and tests for x64 and x86 on
+  every push/PR.
+- `.github/workflows/release.yml` — build of x64/x86 portable packages and
+  installers on tags `v*`, attached to the GitHub release.
 
 The workflows call `scripts/build.ps1`, which downloads FFmpeg and installs
 libclang, so the same build path is used locally and in CI.
@@ -93,10 +117,11 @@ src/                      application code
 src/shaders/              WGSL YUV→RGB shader
 src/ui/                   egui theme and styled widgets
 assets/                   icons and master SVG
+vendor/ffmpeg-sys-next/   ffmpeg-sys-next patch for 32-bit builds
 installer/                Inno Setup script
-scripts/                  build, run and icon generation helpers
+scripts/                  build, run, FFmpeg x86 and icon generation helpers
 docs/                     documentation
-tools/ (ignored)          downloaded FFmpeg SDK and libclang
+tools/ (ignored)          FFmpeg SDK (x64/x86), MSYS2 and libclang
 target/ (ignored)         Cargo build output
 dist/ (ignored)           packaged artifacts
 ```

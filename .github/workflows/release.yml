@@ -16,24 +16,38 @@ jobs:
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-pc-windows-msvc
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
 
-      - name: Build portable package
+      - name: Cache FFmpeg x86 SDK
+        uses: actions/cache@v4
+        with:
+          path: tools/ffmpeg-x86
+          key: ffmpeg-x86-${{ runner.os }}-9.1-lgpl-shared-v1
+
+      - name: Build portable package (x64)
         shell: pwsh
         run: ./scripts/build.ps1 -Release -Package
+
+      - name: Build portable package (x86)
+        shell: pwsh
+        run: ./scripts/build.ps1 -Arch x86 -Release -Package
 
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
 
-      - name: Build installer
+      - name: Build installers
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { throw "ISCC.exe not found" }
           & $iscc "installer\fs_play.iss"
-          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          if ($LASTEXITCODE -ne 0) { throw "ISCC x64 failed" }
+          & $iscc "/DAppX86=1" "installer\fs_play.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC x86 failed" }
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
@@ -41,5 +55,7 @@ jobs:
           files: |
             dist/fs_play-Setup-x64.exe
             dist/fs_play-portable-x64.zip
+            dist/fs_play-Setup-x86.exe
+            dist/fs_play-portable-x86.zip
           generate_release_notes: true
           fail_on_unmatched_files: true

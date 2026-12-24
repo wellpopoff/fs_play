@@ -48,12 +48,15 @@ playlists, repeat modes and a fullscreen-first UI.
 
 Download from the [Releases](https://github.com/wellpopoff/fs_play/releases) section:
 
-- `fs_play-Setup-x64.exe` — installer with file associations, autostart option
-  and help shortcut. No Visual C++ Redistributable is required.
-- `fs_play-portable-x64.zip` — unpack and run `fs_play.exe`.
+- `fs_play-Setup-x64.exe` / `fs_play-portable-x64.zip` — 64-bit build (recommended
+  for Windows 10/11 x64).
+- `fs_play-Setup-x86.exe` / `fs_play-portable-x86.zip` — 32-bit build for Windows
+  x86 and 32-bit setups.
 
-Windows 10/11 x64. The executable is not code-signed, so SmartScreen may show a
-warning (“More info” → “Run anyway”).
+The installer adds file associations, autostart and a help shortcut. No Visual
+C++ Redistributable is required. Windows 10/11 (x64 or x86) is supported. The
+executable is not code-signed, so SmartScreen may show a warning (“More info” →
+“Run anyway”).
 
 ## Quick start
 
@@ -103,10 +106,13 @@ installer.
 .\scripts\build.ps1                 # debug build
 .\scripts\build.ps1 -Release        # release build + dist\fs_play
 .\scripts\build.ps1 -Release -Package  # portable zip
+.\scripts\build.ps1 -Arch x86 -Release -Package  # 32-bit build
 ```
 
-The script downloads FFmpeg 9.1 LGPL shared (BtbN) into `tools\ffmpeg` and installs
-libclang into `tools\libclang`. See [docs/BUILDING.md](docs/BUILDING.md) for manual
+The script downloads FFmpeg 9.1 LGPL shared (BtbN) into `tools\ffmpeg` for x64; for
+x86 it builds 32-bit FFmpeg 9.1 from source into `tools\ffmpeg-x86` (MSVC x86 and
+portable MSYS2 are required — see `scripts\build-ffmpeg-x86.ps1`). libclang is
+installed into `tools\libclang`. See [docs/BUILDING.md](docs/BUILDING.md) for manual
 setup and CI details.
 
 ## Documentation

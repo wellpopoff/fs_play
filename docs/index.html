@@ -432,7 +432,7 @@
     <section class="hero">
       <div class="wrap hero-grid">
         <div>
-          <p class="eyebrow">Windows 10 и 11 · x64 · лицензия MIT</p>
+          <p class="eyebrow">Windows 10 и 11 · x64 и x86 · лицензия MIT</p>
           <h1><span class="name">fs_play</span> — видеоплеер для Windows на Rust</h1>
           <p class="lead">
             Полная поддержка FFmpeg, аппаратное декодирование D3D11VA, синхронизация
@@ -443,7 +443,7 @@
             <a class="btn primary" href="https://github.com/wellpopoff/fs_play/releases/latest/download/fs_play-Setup-x64.exe">Скачать установщик</a>
             <a class="btn" href="https://github.com/wellpopoff/fs_play/releases/latest/download/fs_play-portable-x64.zip">Скачать портативную версию</a>
           </div>
-          <p class="hint">Версия 0.3.0 · установщик — 59,7 МБ, архив — 77,4 МБ · <a href="https://github.com/wellpopoff/fs_play/releases">все релизы</a></p>
+          <p class="hint">Версия 0.3.0 · x64: 59,7 / 77,4 МБ · x86: 19,8 / 22,7 МБ · <a href="https://github.com/wellpopoff/fs_play/releases">все релизы</a></p>
         </div>
         <figure class="hero-shot">
           <a href="images/main-window.png">
@@ -622,18 +622,28 @@
         </div>
         <div class="download-grid">
           <article class="download-card">
-            <h3>Установщик</h3>
+            <h3>Установщик x64</h3>
             <p><code>fs_play-Setup-x64.exe</code></p>
             <p>
               Создаёт ярлыки, по желанию добавляет ассоциации файлов и автозапуск,
               устанавливает справку. При удалении установленные файлы и ассоциации
-              удаляются.
+              удаляются. Рекомендуется для Windows 10/11 x64.
             </p>
             <div class="spacer"></div>
             <a class="btn primary" href="https://github.com/wellpopoff/fs_play/releases/latest/download/fs_play-Setup-x64.exe">Скачать установщик</a>
           </article>
           <article class="download-card">
-            <h3>Портативная версия</h3>
+            <h3>Установщик x86</h3>
+            <p><code>fs_play-Setup-x86.exe</code></p>
+            <p>
+              32-битная версия для Windows x86 и 32-битных приложений. Возможности
+              те же; установщик ставит плеер в 32-битную папку программы.
+            </p>
+            <div class="spacer"></div>
+            <a class="btn" href="https://github.com/wellpopoff/fs_play/releases/latest/download/fs_play-Setup-x86.exe">Скачать установщик x86</a>
+          </article>
+          <article class="download-card">
+            <h3>Портативная версия x64</h3>
             <p><code>fs_play-portable-x64.zip</code></p>
             <p>
               Распакуйте архив в любую папку и запустите <code>fs_play.exe</code>.
@@ -642,13 +652,24 @@
             <div class="spacer"></div>
             <a class="btn" href="https://github.com/wellpopoff/fs_play/releases/latest/download/fs_play-portable-x64.zip">Скачать архив</a>
           </article>
+          <article class="download-card">
+            <h3>Портативная версия x86</h3>
+            <p><code>fs_play-portable-x86.zip</code></p>
+            <p>
+              Портативная 32-битная сборка: распакуйте архив и запустите
+              <code>fs_play.exe</code>.
+            </p>
+            <div class="spacer"></div>
+            <a class="btn" href="https://github.com/wellpopoff/fs_play/releases/latest/download/fs_play-portable-x86.zip">Скачать архив x86</a>
+          </article>
         </div>
         <p class="note">
-          <strong>Требуется Windows 10 или 11 (x64).</strong> Visual C++ Redistributable
-          не нужен: библиотека времени выполнения C включена в исполняемый файл
-          статически, библиотеки FFmpeg поставляются вместе с плеером. Исполняемый
-          файл не подписан, поэтому при первом запуске SmartScreen может показать
-          предупреждение: выберите «Подробнее» → «Выполнить в любом случае».
+          <strong>Требуется Windows 10 или 11 (x64 или x86).</strong> Visual C++
+          Redistributable не нужен: библиотека времени выполнения C включена в
+          исполняемый файл статически, библиотеки FFmpeg поставляются вместе с
+          плеером. Исполняемый файл не подписан, поэтому при первом запуске
+          SmartScreen может показать предупреждение: выберите «Подробнее» →
+          «Выполнить в любом случае».
         </p>
       </div>
     </section>
