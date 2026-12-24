@@ -25,7 +25,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: tools/ffmpeg-x86
-          key: ffmpeg-x86-${{ runner.os }}-9.1-lgpl-shared-v1
+          key: ffmpeg-x86-${{ runner.os }}-9.1-lgpl-shared-v2
+          save-always: true
 
       - name: Build release package (x64)
         shell: pwsh

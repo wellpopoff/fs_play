@@ -908,19 +908,18 @@ fn check_features(
         .to_command();
 
     for dir in include_paths {
-        // Pass the include directory attached to -I; MSVC does not reliably
-        // accept a space-separated value here.
-        compiler.arg(format!("-I{}", dir.to_string_lossy()));
+        // Use the MSVC-style attached include flag; it works for cl.exe and
+        // clang-cl regardless of quoting rules.
+        compiler.arg(format!("/I{}", dir.to_string_lossy()));
     }
-    if !compiler
+    let mut check_cmd = compiler;
+    check_cmd
         .current_dir(&out_dir)
         .arg("-o")
         .arg(&executable)
-        .arg("check.c")
-        .status()
-        .expect("Command failed")
-        .success()
-    {
+        .arg("check.c");
+    eprintln!("ffmpeg-sys-next check command: {check_cmd:?}");
+    if !check_cmd.status().expect("Command failed").success() {
         panic!("Compile failed");
     }
 
