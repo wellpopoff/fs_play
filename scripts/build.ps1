@@ -29,10 +29,24 @@ $ffmpegSubdir = if ($isX86) { 'tools\ffmpeg-x86' } else { 'tools\ffmpeg' }
 $ffmpegDir = Join-Path $sessionDir $ffmpegSubdir
 $tmpDir = Join-Path $sessionDir 'tmp'
 $distDir = Join-Path $sessionDir 'dist'
-$ffmpegUrl = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip'
+$ffmpegFallbackUrl = 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-24-14-01/ffmpeg-n9.1-58-gdc3fa0e87b-win64-lgpl-shared-9.1.zip'
 
 function Write-Step([string]$text) {
     Write-Host "==> $text" -ForegroundColor Cyan
+}
+
+function Resolve-FFmpegUrl {
+    try {
+        $headers = @{ 'User-Agent' = 'fs_play-build' }
+        if ($env:GITHUB_TOKEN) { $headers['Authorization'] = "Bearer $($env:GITHUB_TOKEN)" }
+        $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest' -Headers $headers -TimeoutSec 30
+        $asset = $release.assets | Where-Object { $_.name -match 'win64-lgpl-shared-9\.1\.zip$' } | Select-Object -First 1
+        if ($asset) { return $asset.browser_download_url }
+    }
+    catch {
+        Write-Warning "cannot resolve latest FFmpeg release: $($_.Exception.Message)"
+    }
+    return $ffmpegFallbackUrl
 }
 
 function Ensure-FFmpeg {
@@ -51,8 +65,9 @@ function Ensure-FFmpeg {
     New-Item -ItemType Directory -Force -Path $tmpDir, $ffmpegDir | Out-Null
     $zip = Join-Path $tmpDir 'ffmpeg-lgpl-shared.zip'
     if (-not (Test-Path $zip)) {
+        $ffmpegUrl = Resolve-FFmpegUrl
         Write-Step "Downloading FFmpeg LGPL shared build"
-        curl.exe -L --retry 3 -o $zip $ffmpegUrl
+        curl.exe -L --fail --retry 3 -o $zip $ffmpegUrl
         if ($LASTEXITCODE -ne 0) { throw 'cannot download FFmpeg' }
     }
 
