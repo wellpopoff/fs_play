@@ -51,14 +51,16 @@ function Resolve-FFmpegUrl {
 
 function Ensure-FFmpeg {
     $header = Join-Path $ffmpegDir 'include\libavcodec\avcodec.h'
-    if (Test-Path $header) {
-        Write-Step "FFmpeg SDK found: $ffmpegDir"
-        return
-    }
-
     if ($isX86) {
         & (Join-Path $PSScriptRoot 'build-ffmpeg-x86.ps1')
-        if (-not (Test-Path $header)) { throw 'FFmpeg x86 SDK was not created' }
+        $avutilHeader = Join-Path $ffmpegDir 'include\libavutil\avutil.h'
+        if (-not (Test-Path $header) -or -not (Test-Path $avutilHeader)) {
+            throw 'FFmpeg x86 SDK was not created'
+        }
+        return
+    }
+    if (Test-Path $header) {
+        Write-Step "FFmpeg SDK found: $ffmpegDir"
         return
     }
 
@@ -96,10 +98,6 @@ function Ensure-LibClang {
 
 Ensure-FFmpeg
 Ensure-LibClang
-if ($isX86) {
-    $probe = Join-Path $ffmpegDir 'include\libavutil\avutil.h'
-    Write-Step "FFmpeg x86 header probe: $probe exists=$(Test-Path $probe)"
-}
 $env:FFMPEG_DIR = $ffmpegDir
 $env:LIBCLANG_PATH = Join-Path $sessionDir 'tools\libclang\clang\native'
 

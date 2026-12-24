@@ -18,9 +18,22 @@ $msysDir = Join-Path $toolsDir 'msys64'
 $ffmpegDir = Join-Path $toolsDir 'ffmpeg-x86'
 $msys2Url = 'https://github.com/msys2/msys2-installer/releases/latest/download/msys2-base-x86_64-latest.sfx.exe'
 $ffmpegUrl = 'https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz'
+$requiredDlls = @(
+    'avcodec-63.dll', 'avdevice-63.dll', 'avfilter-12.dll', 'avformat-63.dll',
+    'avutil-61.dll', 'swresample-7.dll', 'swscale-10.dll'
+)
 
 function Write-Step([string]$text) {
     Write-Host "==> $text" -ForegroundColor Cyan
+}
+
+function Test-FfmpegSdk {
+    if (-not (Test-Path (Join-Path $ffmpegDir 'include\libavcodec\avcodec.h'))) { return $false }
+    if (-not (Test-Path (Join-Path $ffmpegDir 'include\libavutil\avutil.h'))) { return $false }
+    foreach ($dll in $requiredDlls) {
+        if (-not (Test-Path (Join-Path $ffmpegDir "bin\$dll"))) { return $false }
+    }
+    return $true
 }
 
 function To-MsysPath([string]$path) {
@@ -31,7 +44,7 @@ function To-MsysPath([string]$path) {
     return $full
 }
 
-if (Test-Path (Join-Path $ffmpegDir 'include\libavcodec\avcodec.h')) {
+if (Test-FfmpegSdk) {
     Write-Step "FFmpeg x86 SDK found: $ffmpegDir"
     return
 }
@@ -118,7 +131,10 @@ $srcMsys = To-MsysPath $sourceDir
 $prefixMsys = To-MsysPath $ffmpegDir
 $jobs = [Math]::Max(1, [Environment]::ProcessorCount)
 $buildBat = Join-Path $tmpDir 'build-ffmpeg-x86.bat'
-$bashCmd = "export PATH=`$PATH:/usr/bin; cd `"$srcMsys`" && ./configure --toolchain=msvc --arch=x86 --target-os=win32 --prefix=`"$prefixMsys`" --enable-shared --disable-static --disable-gpl --disable-doc --disable-programs && make -j$jobs && make install"
+# Call the MSYS2 make explicitly: a native make from PATH would go through
+# cmd.exe, whose 8191-character limit truncates the long libavutil install
+# recipe (and silently skips the install command).
+$bashCmd = "export PATH=`$PATH:/usr/bin; cd `"$srcMsys`" && ./configure --toolchain=msvc --arch=x86 --target-os=win32 --prefix=`"$prefixMsys`" --enable-shared --disable-static --disable-gpl --disable-doc --disable-programs && /usr/bin/make -j$jobs && /usr/bin/make INSTALL=/usr/bin/install install"
 $bat = @(
     '@echo off'
     "call `"$vcvars`" amd64_x86"
@@ -133,18 +149,13 @@ Write-Step 'Building FFmpeg 9.1 x86 (LGPL shared)'
 & cmd.exe /c $buildBat
 if ($LASTEXITCODE -ne 0) { throw "FFmpeg x86 build failed with exit code $LASTEXITCODE" }
 
+if (-not (Test-FfmpegSdk)) {
+    throw "FFmpeg x86 build did not install a complete SDK into $ffmpegDir"
+}
+
 # MSVC installs import libraries into bin; the Rust build expects them in lib.
 New-Item -ItemType Directory -Force -Path (Join-Path $ffmpegDir 'lib') | Out-Null
 Copy-Item (Join-Path $ffmpegDir 'bin\*.lib') (Join-Path $ffmpegDir 'lib') -Force
 Copy-Item (Join-Path $sourceDir 'COPYING.LGPLv2.1') (Join-Path $ffmpegDir 'LICENSE.txt') -Force
 
-$requiredDlls = @(
-    'avcodec-63.dll', 'avdevice-63.dll', 'avfilter-12.dll', 'avformat-63.dll',
-    'avutil-61.dll', 'swresample-7.dll', 'swscale-10.dll'
-)
-foreach ($dll in $requiredDlls) {
-    if (-not (Test-Path (Join-Path $ffmpegDir "bin\$dll"))) {
-        throw "FFmpeg x86 build did not produce $dll"
-    }
-}
 Write-Step "FFmpeg x86 SDK ready: $ffmpegDir"

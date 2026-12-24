@@ -26,7 +26,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: tools/ffmpeg-x86
-          key: ffmpeg-x86-${{ runner.os }}-9.1-lgpl-shared-v2
+          key: ffmpeg-x86-${{ runner.os }}-9.1-lgpl-shared-v3
 
       - name: Build release package (x64)
         shell: pwsh
@@ -41,7 +41,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: tools/ffmpeg-x86
-          key: ffmpeg-x86-${{ runner.os }}-9.1-lgpl-shared-v2
+          key: ffmpeg-x86-${{ runner.os }}-9.1-lgpl-shared-v3
 
       - name: Format check
         run: cargo fmt --all -- --check
