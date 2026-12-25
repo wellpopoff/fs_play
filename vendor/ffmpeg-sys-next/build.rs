@@ -908,9 +908,8 @@ fn check_features(
         .to_command();
 
     for dir in include_paths {
-        // Pass the include directory attached to -I; MSVC does not reliably
-        // accept a space-separated value here.
-        compiler.arg(format!("/I{}", dir.to_string_lossy()));
+        compiler.arg("-I");
+        compiler.arg(dir.to_string_lossy().into_owned());
     }
     if !compiler
         .current_dir(&out_dir)

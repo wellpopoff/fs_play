@@ -180,7 +180,6 @@ struct Actions {
     previous: bool,
     toggle_mute: bool,
     cycle_repeat: bool,
-    open_path: Option<PathBuf>,
     open_settings: bool,
     open_help: bool,
     close_help: bool,
@@ -421,7 +420,11 @@ impl PlayerApp {
         if !self.fullscreen
             && let Some(hwnd) = hwnd
         {
-            self.restore_rect = window::window_rect(hwnd);
+            // Keep the original windowed rectangle when re-entering fullscreen
+            // (for example after switching the fullscreen monitor).
+            if self.restore_rect.is_none() {
+                self.restore_rect = window::window_rect(hwnd);
+            }
             self.restore_at = None;
         }
         let target = self.target_monitor().map(|monitor| (monitor.x, monitor.y));
@@ -565,17 +568,24 @@ impl PlayerApp {
             return;
         }
         while let Ok(message) = self.ipc.try_recv() {
+            let (request_kiosk, message) = match message.strip_prefix("kiosk\n") {
+                Some(rest) => (true, rest.to_string()),
+                None => (false, message),
+            };
             if message == "show" {
                 self.show_window(ctx);
-                continue;
+            } else {
+                let path = PathBuf::from(&message);
+                if path.is_dir() {
+                    self.open_folder(&path);
+                    self.show_window(ctx);
+                } else if path.is_file() {
+                    self.open_paths(vec![path]);
+                    self.show_window(ctx);
+                }
             }
-            let path = PathBuf::from(message);
-            if path.is_dir() {
-                self.open_folder(&path);
-                self.show_window(ctx);
-            } else if path.is_file() {
-                self.open_paths(vec![path]);
-                self.show_window(ctx);
+            if request_kiosk && !self.kiosk {
+                self.enter_kiosk(ctx);
             }
         }
     }
@@ -1126,14 +1136,21 @@ impl PlayerApp {
             }
         });
 
-        if !self.kiosk {
-            for dropped in ctx.input(|input| input.raw.dropped_files.clone()) {
-                let path = dropped.path().to_path_buf();
-                if path.is_dir() {
-                    self.open_folder(&path);
-                } else {
-                    actions.open_path = Some(path);
-                }
+        if !self.kiosk && !ctx.input(|input| input.raw.dropped_files.is_empty()) {
+            let dropped: Vec<PathBuf> = ctx.input(|input| {
+                input
+                    .raw
+                    .dropped_files
+                    .iter()
+                    .map(|file| file.path().to_path_buf())
+                    .collect()
+            });
+            if let Some(folder) = dropped.iter().find(|path| path.is_dir()) {
+                self.open_folder(folder);
+            }
+            let files: Vec<PathBuf> = dropped.into_iter().filter(|path| !path.is_dir()).collect();
+            if !files.is_empty() {
+                self.open_paths(files);
             }
         }
 
@@ -1144,9 +1161,6 @@ impl PlayerApp {
             }
         }
 
-        if let Some(path) = actions.open_path.take() {
-            self.open_paths(vec![path]);
-        }
         if actions.open_dialog {
             self.open_file_dialog();
         }
@@ -1174,6 +1188,10 @@ impl PlayerApp {
         }
         if actions.cycle_repeat {
             self.repeat = self.repeat.next();
+            self.dirty = true;
+            if let Some(tray) = &self.tray {
+                tray.set_repeat(self.repeat.as_str());
+            }
         }
         if actions.toggle_playlist {
             self.show_playlist = !self.show_playlist;

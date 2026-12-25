@@ -383,6 +383,7 @@ fn open_session(path: &std::path::Path, use_hardware: bool, shared: &Shared) -> 
                 if let Ok(mut slot) = shared.error.lock() {
                     *slot = Some(format!("Не удалось открыть файл: {video_err}"));
                 }
+                shared.paused.store(true, Ordering::Relaxed);
                 None
             }
         },

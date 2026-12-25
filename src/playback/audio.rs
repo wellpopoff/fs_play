@@ -277,6 +277,9 @@ impl Track {
         // (same convention as ffplay) so files with a nonzero start_time work.
         self.input.seek((self.start_ms + target_ms) * 1000, ..)?;
         self.decoder.flush();
+        // Drop samples buffered inside the resampler from before the seek.
+        let mut discard = AudioFrame::empty();
+        let _ = self.resampler.flush(&mut discard);
         self.input_eof = false;
         self.eof_sent = false;
         self.base_initialized = false;
@@ -294,6 +297,12 @@ impl Track {
                 None => {}
             }
             if self.input_eof {
+                // Push the resampler's remaining tail before signalling EOF.
+                let mut tail = AudioFrame::empty();
+                match self.resampler.flush(&mut tail) {
+                    Ok(_) => push_frame_samples(sink, &tail),
+                    Err(err) => log::warn!("audio resampler flush: {err}"),
+                }
                 sink.eof.store(true, Ordering::Relaxed);
                 return Ok(());
             }

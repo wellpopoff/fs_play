@@ -151,11 +151,21 @@ fn another_instance_process_running() -> bool {
 
 fn notify_existing_instance() {
     let name = HSTRING::from(PIPE_NAME);
-    let payload = std::env::args_os()
+    let args: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let kiosk = args.iter().any(|arg| arg == "--kiosk");
+    let target = args
+        .iter()
         .find(|arg| !arg.starts_with('-'))
+        .cloned()
         .unwrap_or_else(|| "show".to_string());
+    let payload = if kiosk {
+        format!("kiosk\n{target}")
+    } else {
+        target
+    };
 
     let deadline = std::time::Instant::now() + Duration::from_millis(1500);
     loop {

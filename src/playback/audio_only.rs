@@ -36,8 +36,9 @@ impl AudioOnlySession {
                 .ok_or(ffmpeg::Error::StreamNotFound)?;
             let id = stream.parameters().id();
             ffmpeg::codec::decoder::find(id)
-                .map(|codec| codec.name().to_string())
-                .unwrap_or_else(|| format!("{id:?}"))
+                .ok_or(ffmpeg::Error::DecoderNotFound)?
+                .name()
+                .to_string()
         };
 
         let title = input

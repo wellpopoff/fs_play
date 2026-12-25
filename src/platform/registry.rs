@@ -144,9 +144,12 @@ pub fn delete_tree(path: &str) -> bool {
 /// `Applications\<exe>` entry created by the installer.
 pub fn delete_key(path: &str) -> bool {
     log::debug!("registry: delete_key {path}");
-    if open_key(path).is_none() {
-        log::debug!("registry: delete_key {path} not found");
-        return true;
+    match open_key(path) {
+        Some(key) => close(key),
+        None => {
+            log::debug!("registry: delete_key {path} not found");
+            return true;
+        }
     }
     delete_tree(path);
     unsafe {

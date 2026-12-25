@@ -105,6 +105,7 @@ $cargoArgs = @('build')
 if ($Release) { $cargoArgs += '--release' }
 if ($isX86) {
     & rustup target add $targetTriple | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "rustup target add $targetTriple failed" }
     $cargoArgs += @('--target', $targetTriple)
 }
 

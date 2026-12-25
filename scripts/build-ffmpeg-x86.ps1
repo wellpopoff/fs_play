@@ -22,16 +22,28 @@ $requiredDlls = @(
     'avcodec-63.dll', 'avdevice-63.dll', 'avfilter-12.dll', 'avformat-63.dll',
     'avutil-61.dll', 'swresample-7.dll', 'swscale-10.dll'
 )
+$requiredLibs = @(
+    'avcodec.lib', 'avdevice.lib', 'avfilter.lib', 'avformat.lib',
+    'avutil.lib', 'swresample.lib', 'swscale.lib'
+)
 
 function Write-Step([string]$text) {
     Write-Host "==> $text" -ForegroundColor Cyan
 }
 
-function Test-FfmpegSdk {
+function Test-FfmpegSdkCore {
     if (-not (Test-Path (Join-Path $ffmpegDir 'include\libavcodec\avcodec.h'))) { return $false }
     if (-not (Test-Path (Join-Path $ffmpegDir 'include\libavutil\avutil.h'))) { return $false }
     foreach ($dll in $requiredDlls) {
         if (-not (Test-Path (Join-Path $ffmpegDir "bin\$dll"))) { return $false }
+    }
+    return $true
+}
+
+function Test-FfmpegSdk {
+    if (-not (Test-FfmpegSdkCore)) { return $false }
+    foreach ($lib in $requiredLibs) {
+        if (-not (Test-Path (Join-Path $ffmpegDir "lib\$lib"))) { return $false }
     }
     return $true
 }
@@ -131,22 +143,31 @@ $srcMsys = To-MsysPath $sourceDir
 $prefixMsys = To-MsysPath $ffmpegDir
 $jobs = [Math]::Max(1, [Environment]::ProcessorCount)
 $buildBat = Join-Path $tmpDir 'build-ffmpeg-x86.bat'
-# Call the MSYS2 make explicitly: a native make from PATH would go through
-# cmd.exe, whose 8191-character limit truncates the long libavutil install
-# recipe (and silently skips the install command).
+$buildSh = Join-Path $tmpDir 'build-ffmpeg-x86.sh'
+$buildShMsys = To-MsysPath $buildSh
 # Put the portable MSYS2 tools first: Git for Windows also ships MSYS2
 # coreutils in PATH, and its sed does not strip the symbol addresses produced
 # by dumpbin in compat/windows/makedef (leaving the generated .def empty).
 # mslink locates MSVC's link.exe via the directory of cl, so /usr/bin/link
-# does not shadow it.
-$bashCmd = "export PATH=/usr/bin:`$PATH; cd `"$srcMsys`" && ./configure --toolchain=msvc --arch=x86 --target-os=win32 --prefix=`"$prefixMsys`" --enable-shared --disable-static --disable-gpl --disable-doc --disable-programs && /usr/bin/make -j$jobs && /usr/bin/make INSTALL=/usr/bin/install install"
+# does not shadow it. The shell script lives in a file and receives paths as
+# arguments so repository paths containing spaces work.
+$script = @(
+    '#!/bin/sh'
+    'set -e'
+    'export PATH=/usr/bin:$PATH'
+    'cd "$1"'
+    './configure --toolchain=msvc --arch=x86 --target-os=win32 --prefix="$2" --enable-shared --disable-static --disable-gpl --disable-doc --disable-programs'
+    '/usr/bin/make -j"$3"'
+    '/usr/bin/make INSTALL=/usr/bin/install install'
+) -join "`n"
+[System.IO.File]::WriteAllText($buildSh, $script + "`n", [System.Text.Encoding]::ASCII)
 $bat = @(
     '@echo off'
     "call `"$vcvars`" amd64_x86"
     'set MSYSTEM=MSYS'
     'set VSLANG=1033'
     'set MSYS2_ARG_CONV_EXCL=*'
-    "`"$msysBash`" -c `"$bashCmd`""
+    "`"$msysBash`" `"$buildShMsys`" `"$srcMsys`" `"$prefixMsys`" $jobs"
 ) -join "`r`n"
 [System.IO.File]::WriteAllText($buildBat, $bat, [System.Text.Encoding]::ASCII)
 
@@ -154,13 +175,17 @@ Write-Step 'Building FFmpeg 9.1 x86 (LGPL shared)'
 & cmd.exe /c $buildBat
 if ($LASTEXITCODE -ne 0) { throw "FFmpeg x86 build failed with exit code $LASTEXITCODE" }
 
-if (-not (Test-FfmpegSdk)) {
-    throw "FFmpeg x86 build did not install a complete SDK into $ffmpegDir"
+if (-not (Test-FfmpegSdkCore)) {
+    throw "FFmpeg x86 build did not install headers and DLLs into $ffmpegDir"
 }
 
 # MSVC installs import libraries into bin; the Rust build expects them in lib.
 New-Item -ItemType Directory -Force -Path (Join-Path $ffmpegDir 'lib') | Out-Null
 Copy-Item (Join-Path $ffmpegDir 'bin\*.lib') (Join-Path $ffmpegDir 'lib') -Force
 Copy-Item (Join-Path $sourceDir 'COPYING.LGPLv2.1') (Join-Path $ffmpegDir 'LICENSE.txt') -Force
+
+if (-not (Test-FfmpegSdk)) {
+    throw "FFmpeg x86 build did not install a complete SDK into $ffmpegDir"
+}
 
 Write-Step "FFmpeg x86 SDK ready: $ffmpegDir"
