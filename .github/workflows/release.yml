@@ -24,7 +24,7 @@ jobs:
 
       - name: Restore FFmpeg x86 SDK
         id: ffmpeg-x86-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: tools/ffmpeg-x86
           key: ffmpeg-x86-${{ runner.os }}-9.1-lgpl-shared-v3
@@ -39,7 +39,7 @@ jobs:
 
       - name: Save FFmpeg x86 SDK
         if: always() && steps.ffmpeg-x86-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: tools/ffmpeg-x86
           key: ffmpeg-x86-${{ runner.os }}-9.1-lgpl-shared-v3
